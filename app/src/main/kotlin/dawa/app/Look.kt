@@ -38,14 +38,13 @@ object Look {
 
     fun on(slot: Slot) = if (slot == Slot.NIGHT) PAPER else WORDS
 
-    private var base: Typeface? = null
     private var heavy: Typeface? = null
     private var medium: Typeface? = null
 
     fun face(context: Context, bold: Boolean): Typeface {
         fun load(weight: Int) = runCatching {
             Typeface.Builder(context.assets, "fonts/anek.ttf").setFontVariationSettings("'wght' $weight").build()
-        }.getOrNull() ?: Typeface.create(Typeface.DEFAULT, weight, false).also { base = it }
+        }.getOrNull() ?: Typeface.create(Typeface.DEFAULT, if (weight >= 600) Typeface.BOLD else Typeface.NORMAL)
         return if (bold) heavy ?: load(700).also { heavy = it } else medium ?: load(500).also { medium = it }
     }
 }

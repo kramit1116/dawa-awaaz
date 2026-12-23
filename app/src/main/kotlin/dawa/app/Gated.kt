@@ -62,7 +62,7 @@ abstract class Gated : Activity() {
     }
 
     // ---- the parts every family page is made of ----
-    protected fun page(title: String): LinearLayout = column(text(title, 28, bold = true).apply { isAccessibilityHeading = true })
+    protected fun page(title: String): LinearLayout = column(text(title, 28, bold = true).apply { if (android.os.Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true })
         .padded(dp(18), dp(18))
 
     protected fun show(page: LinearLayout) {

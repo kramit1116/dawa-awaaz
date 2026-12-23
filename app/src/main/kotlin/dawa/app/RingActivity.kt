@@ -45,8 +45,13 @@ class RingActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         bare()
         super.onCreate(state)
-        setShowWhenLocked(true)
-        setTurnScreenOn(true)
+        if (Build.VERSION.SDK_INT >= 27) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+        } else {
+            @Suppress("DEPRECATION")
+            window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+        }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         // Back and swipe do not answer a ring.
         if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { if (chosen != null) finish() }
@@ -63,7 +68,10 @@ class RingActivity : Activity() {
         next()
     }
 
+    // Android 13 and later ask the callback registered above; older ones come here.
     @Deprecated("Back does not answer a ring")
+    @Suppress("DEPRECATION")
+    @android.annotation.SuppressLint("MissingSuperCall", "GestureBackNavigation")
     override fun onBackPressed() {
         if (chosen != null) finish()
     }

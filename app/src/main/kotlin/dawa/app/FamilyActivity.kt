@@ -63,6 +63,7 @@ class FamilyActivity : Gated() {
         page = state?.getString("page") ?: "home"
         state?.getBundle("draft")?.let { draft = draftOf(it) }
         super.onCreate(state)
+        if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) { goBack() }
     }
 
     override fun onSaveInstanceState(out: Bundle) {
@@ -120,13 +121,16 @@ class FamilyActivity : Gated() {
         listening = null
     }
 
+    // Android 13 and later ask the callback registered in onCreate; older ones come here.
     @Deprecated("Steps back through the pages")
-    override fun onBackPressed() {
+    @Suppress("DEPRECATION")
+    @android.annotation.SuppressLint("MissingSuperCall", "GestureBackNavigation")
+    override fun onBackPressed() = goBack()
+
+    /** One page back; from the first page, away. */
+    fun goBack() {
         when {
-            !passed || page == "home" -> {
-                @Suppress("DEPRECATION")
-                super.onBackPressed()
-            }
+            !passed || page == "home" -> finish()
             page in STEPS -> {
                 val i = STEPS.indexOf(page)
                 if (i == 0) home() else step(STEPS[i - 1])
@@ -306,7 +310,7 @@ class FamilyActivity : Gated() {
                 if (missing != null) toast(missing) else if (last) saveDraft() else step(STEPS[STEPS.indexOf(name) + 1])
             }.apply { id = ID_NEXT }.lay(params(top = dp(24))),
         )
-        view.addView(plain(w.back) { typed?.invoke(); @Suppress("DEPRECATION") onBackPressed() }.lay(params(top = dp(10))))
+        view.addView(plain(w.back) { typed?.invoke(); goBack() }.lay(params(top = dp(10))))
         d.old?.let { old -> view.addView(plain(w.remove) { confirm(w.remove + ": " + old.words) { remove(old) } }.lay(params(top = dp(32)))) }
         show(view)
     }
@@ -585,13 +589,33 @@ class FamilyActivity : Gated() {
 
     /** Upright, no larger than needed, as a JPEG of our own. */
     fun keepPhoto(uri: Uri, into: File) {
-        val picture = ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, uri)) { decoder, info, _ ->
-            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-            val longest = maxOf(info.size.width, info.size.height)
-            if (longest > 1400) decoder.setTargetSize(info.size.width * 1400 / longest, info.size.height * 1400 / longest)
+        val picture = if (Build.VERSION.SDK_INT >= 28) {
+            ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, uri)) { decoder, info, _ ->
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                val longest = maxOf(info.size.width, info.size.height)
+                if (longest > 1400) decoder.setTargetSize(info.size.width * 1400 / longest, info.size.height * 1400 / longest)
+            }
+        } else {
+            oldDecode(uri)
         }
         into.parentFile!!.mkdirs()
         FileOutputStream(into).use { picture.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+    }
+
+    /** Android 8: decode small, then turn it the way the camera says it was held. */
+    private fun oldDecode(uri: Uri): Bitmap {
+        val temp = File(cacheDir, "picked")
+        contentResolver.openInputStream(uri)!!.use { input -> temp.outputStream().use { input.copyTo(it) } }
+        val small = bitmap(temp, 1400) ?: error("not a picture")
+        val turn = when (android.media.ExifInterface(temp.path).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1)) {
+            3 -> 180f
+            6 -> 90f
+            8 -> 270f
+            else -> 0f
+        }
+        temp.delete()
+        if (turn == 0f) return small
+        return Bitmap.createBitmap(small, 0, 0, small.width, small.height, android.graphics.Matrix().apply { postRotate(turn) }, true)
     }
 
     private fun confirm(question: String, yes: () -> Unit) {

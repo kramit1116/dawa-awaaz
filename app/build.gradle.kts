@@ -23,6 +23,7 @@ android {
     }
     lint {
         abortOnError = true
+        textReport = true
         // Hindi and English are chosen inside the app, from one file, not by the phone's language.
         disable += "SetTextI18n"
     }
