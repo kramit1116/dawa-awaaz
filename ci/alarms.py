@@ -1,0 +1,173 @@
+"""Does it ring? Run against an emulator with the debug APK installed:  python3 ci/alarms.py
+
+Four rings, all over a PIN-locked screen: ordinary, in deep Doze, under Do Not Disturb, and after a
+restart that nobody has unlocked. For each: did our alarm sound start, did the page come up, did a
+press on the green button stop it, and how late was it. Writes results/alarms.json.
+"""
+
+import json
+import re
+import subprocess
+import sys
+import time
+from datetime import datetime, timedelta
+from pathlib import Path
+
+PKG = "dawa.awaaz"
+DATA = f"/data/user_de/0/{PKG}/files/dawa"
+SHOTS = Path("shots")
+
+
+def adb(*args, check=True, stdin=None, binary=False):
+    done = subprocess.run(["adb", *args], capture_output=True, input=stdin, check=False, timeout=600)
+    if check and done.returncode:
+        sys.exit(f"adb {' '.join(args)} failed: {done.stderr.decode(errors='replace')}")
+    return done.stdout if binary else done.stdout.decode(errors="replace")
+
+
+def shell(command, check=False):
+    return adb("shell", command, check=check)
+
+
+def device_now():
+    return datetime.strptime(shell("date '+%Y-%m-%d %H:%M:%S'", check=True).strip(), "%Y-%m-%d %H:%M:%S")
+
+
+def put(name, data):
+    adb("shell", f"run-as {PKG} sh -c 'cat > {DATA}/{name}'", stdin=data)
+
+
+def status():
+    try:
+        return json.loads(shell(f"run-as {PKG} cat {DATA}/status.json"))
+    except json.JSONDecodeError:
+        return {}
+
+
+def sounding():
+    """Is an alarm-usage player of ours running?"""
+    uid = re.search(r"userId=(\d+)", shell(f"dumpsys package {PKG}"))
+    lines = shell("dumpsys audio").splitlines()
+    return any(uid and f"u/pid:{uid.group(1)}/" in line and "state:started" in line and "USAGE_ALARM" in line for line in lines)
+
+
+def button(label):
+    """The middle of a button on the screen, from the accessibility tree."""
+    shell("uiautomator dump /sdcard/ui.xml")
+    xml = shell("cat /sdcard/ui.xml")
+    found = re.search(rf'text="{label}"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml)
+    if not found:
+        return None
+    a, b, c, d = map(int, found.groups())
+    return (a + c) // 2, (b + d) // 2
+
+
+def shot(name):
+    SHOTS.mkdir(exist_ok=True)
+    (SHOTS / f"{name}.png").write_bytes(adb("exec-out", "screencap", "-p", binary=True))
+
+
+def ring(name, at):
+    print(f"--- {name}: due {at:%H:%M}", flush=True)
+    while device_now() < at - timedelta(seconds=5):
+        time.sleep(5)
+    heard = None
+    deadline = at + timedelta(seconds=60)
+    while device_now() < deadline:
+        if sounding():
+            heard = device_now()
+            break
+        time.sleep(1)
+    time.sleep(4)
+    shot(name)
+    page = button("ले ली")
+    result = {
+        "scenario": name,
+        "soundStarted": heard is not None,
+        "secondsUntilSoundSeen": None if heard is None else max(0, int((heard - at).total_seconds())),
+        "secondsLateByTheAppsOwnClock": status().get("lastRingLate"),
+        "pageOverLockScreen": page is not None,
+        "stoppedAfterPress": False,
+    }
+    if page:
+        time.sleep(1)
+        shell(f"input tap {page[0]} {page[1]}")
+        time.sleep(3)
+        shot(name + "-taken")
+        result["stoppedAfterPress"] = not sounding()
+    else:
+        print(shell(f"dumpsys notification --noredact | grep -A20 'pkg={PKG}' | head -60"))
+        print(shell(f"logcat -d -t 300 | grep -iE '{PKG}|dawa|ForegroundService' | tail -80"))
+    print(json.dumps(result), flush=True)
+    return result
+
+
+def main():
+    adb("wait-for-device")
+    adb("install", "-r", "-g", sys.argv[1])
+    shell(f"appops set {PKG} USE_FULL_SCREEN_INTENT allow")
+    shell("settings put system screen_off_timeout 600000")
+
+    start = device_now().replace(second=0) + timedelta(minutes=1)
+    times = {
+        "MORNING": start + timedelta(minutes=2),
+        "NOON": start + timedelta(minutes=5),
+        "EVENING": start + timedelta(minutes=8),
+        "NIGHT": start + timedelta(minutes=13),
+    }
+    plan = {
+        "version": 1,
+        "family": {"name": "रिंकू", "phone": "9800000000", "hindi": True, "volume": 85, "trialDone": True},
+        "times": {slot: f"{t:%H:%M}" for slot, t in times.items()},
+        "medicines": [{"id": "white", "words": "सफ़ेद वाली", "quarters": 4, "slots": list(times), "meal": "WITH", "days": "every", "since": 0, "warnDays": 5}],
+    }
+    shell(f"run-as {PKG} mkdir -p {DATA}/media", check=True)
+    put("plan.json", json.dumps(plan, ensure_ascii=False).encode())
+    put("media/white.jpg", Path("ci/strip.jpg").read_bytes())
+    shell(f"am start -W -n {PKG}/dawa.app.MainActivity", check=True)
+    time.sleep(3)
+    shot("day")
+    planned = shell(f"dumpsys alarm | grep -c {PKG}").strip()
+    shell("locksettings set-pin 1234", check=True)
+
+    results = []
+
+    shell("input keyevent HOME; input keyevent SLEEP")
+    results.append(ring("locked", times["MORNING"]))
+
+    shell("input keyevent SLEEP; dumpsys battery unplug; dumpsys deviceidle force-idle")
+    idle = shell("dumpsys deviceidle get deep").strip()
+    results.append({**ring("deep-doze", times["NOON"]), "deviceIdleState": idle})
+    shell("dumpsys deviceidle unforce; dumpsys battery reset")
+
+    shell("input keyevent SLEEP; cmd notification set_dnd priority")
+    results.append(ring("do-not-disturb", times["EVENING"]))
+    shell("cmd notification set_dnd off")
+
+    adb("reboot")
+    adb("wait-for-device")
+    while shell("getprop sys.boot_completed").strip() != "1":
+        time.sleep(3)
+    time.sleep(20)
+    locked = shell("dumpsys activity | grep -m1 -E 'RUNNING_LOCKED|RUNNING_UNLOCKED|mUserUnlocked'")
+    unlocked_state = shell("am get-started-user-state 0").strip()
+    results.append({**ring("restart-not-unlocked", times["NIGHT"]), "userState": unlocked_state or locked.strip()})
+
+    out = {
+        "what": "ci/alarms.py on a GitHub Actions emulator",
+        "android": shell("getprop ro.build.version.release").strip(),
+        "sdk": shell("getprop ro.build.version.sdk").strip(),
+        "alarmLinesAfterOpening": planned,
+        "rings": results,
+    }
+    Path("results").mkdir(exist_ok=True)
+    Path("results/alarms.json").write_text(json.dumps(out, indent=2, ensure_ascii=False) + "\n")
+    print(json.dumps(out, indent=2, ensure_ascii=False))
+    shell("locksettings clear --old 1234")
+    bad = [r["scenario"] for r in results if not (r["soundStarted"] and r["pageOverLockScreen"] and r["stoppedAfterPress"])]
+    if bad:
+        sys.exit(f"failed: {', '.join(bad)}")
+
+
+if __name__ == "__main__":
+    main()
