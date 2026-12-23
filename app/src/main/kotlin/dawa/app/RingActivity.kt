@@ -180,11 +180,11 @@ class RingActivity : Activity() {
         val family = store.family()
         val ink = Look.on(dose.slot)
         val page = page(Look.sky(dose.slot))
-        page.addView(Capped(this, (resources.displayMetrics.heightPixels * 0.34f).toInt()).apply { addView(text(w.lateTitle(family.name), if (small) 26 else 32, ink, bold = true, centre = true)) })
+        page.addView(Capped(this, (resources.displayMetrics.heightPixels * if (tight) 0.24f else 0.34f).toInt()).apply { addView(text(w.lateTitle(family.name), fitted(if (small) 26 else 32), ink, bold = true, centre = true)) })
         page.addView(photo(medicine).lay(params(height = 0, weight = 1f, top = dp(12))))
-        page.addView(text(words(medicine), 26, ink, bold = true, centre = true).lay(params(top = dp(8))))
-        page.addView(button(w.call(family.name), 28, Look.PAPER, Look.WORDS, border = Look.WORDS, height = 96) { dial(family.phone) }.lay(params(top = dp(14))))
-        page.addView(button(w.taken, 26, Look.TAKEN, Look.PAPER, border = Look.PAPER, height = 64) { taken(dose) }.apply { id = ID_TAKEN }.lay(params(top = dp(24))))
+        page.addView(Capped(this, (resources.displayMetrics.heightPixels * if (tight) 0.09f else 0.16f).toInt()).apply { addView(text(words(medicine), fitted(26), ink, bold = true, centre = true)) }.lay(params(top = dp(8))))
+        page.addView(button(w.call(family.name), fitted(28), Look.PAPER, Look.WORDS, border = Look.WORDS, height = if (small) 72 else 96) { dial(family.phone) }.lay(params(top = dp(14))))
+        page.addView(button(w.taken, fitted(26), Look.TAKEN, Look.PAPER, border = Look.PAPER, height = 64) { taken(dose) }.apply { id = ID_TAKEN }.lay(params(top = dp(24))))
         setContentView(page)
     }
 
