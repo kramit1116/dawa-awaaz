@@ -1,0 +1,10 @@
+{
+  "what": "the tumbler ring as synthesised by core/src/main/kotlin/dawa/core/Sound.kt, measured by SoundTest.kt",
+  "seconds": 6.0,
+  "peakDbfs": -1.0,
+  "rmsDbfs": -20.8,
+  "firstSecondRmsDbfs": -24.1,
+  "lastSecondRmsDbfs": -16.8,
+  "energyShareByHz": { "100-500": 0.000, "500-2000": 0.999, "2000-4000": 0.001, "4000-8000": 0.000 },
+  "heardByAPerson": false
+}

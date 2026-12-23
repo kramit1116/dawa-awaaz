@@ -87,6 +87,16 @@ class Schedule(private val plan: Plan, private val journal: Journal, private val
         Duration.between(step, now) < CHASE && journal.of(due.dose).none { it is Event.Rang && !it.at.isBefore(step) && !it.at.isAfter(now.plus(SKEW)) }
     }.map { it.dose }
 
+    /**
+     * The doses to put on the screen, one after another: they rang within the last hour, are not taken,
+     * and nobody has said "later" since.
+     */
+    fun ringing(now: Instant): List<DoseId> = near(now).map { it.dose }.filter { dose ->
+        if (journal.taken(dose) != null) return@filter false
+        val rang = journal.of(dose).lastOrNull { it is Event.Rang && !it.at.isAfter(now.plus(SKEW)) } ?: return@filter false
+        Duration.between(rang.at, now) < CHASE && journal.of(dose).none { (it is Event.Later || it is Event.Undone) && !it.at.isBefore(rang.at) && !it.at.isAfter(now.plus(SKEW)) }
+    }
+
     /** The next alarms to set, soonest first. Each is set on its own, so one lost alarm loses only itself. */
     fun nextRings(now: Instant, count: Int = 8): List<Ring> {
         val at = sortedMapOf<Instant, MutableList<DoseId>>()
