@@ -1,6 +1,9 @@
 #!/bin/bash
 # Starts an emulator on a GitHub Actions Linux runner, using only the SDK already on the image.
 set -euo pipefail
+# The emulator wants over 7 GB free and the runner has a little less: remove toolchains we do not use.
+sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/lib/android/sdk/ndk
+df -h "$HOME"
 SDK="${ANDROID_HOME:?}"
 IMAGE="system-images;android-35;google_apis;x86_64"
 echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null

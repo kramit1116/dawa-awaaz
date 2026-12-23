@@ -175,6 +175,15 @@ class Words(val hi: Boolean) {
     val lastRingNever get() = p("अभी तक कोई घंटी नहीं बजी।", "No ring yet.")
     fun lastRing(date: String, time: String, late: Long) = p("पिछली घंटी: $date, $time, $late सेकंड देर से।", "Last ring: $date $time, $late s late.")
     fun nextRing(date: String, time: String) = p("अगली: $date, $time", "Next: $date $time")
+    fun lastChecked(date: String, time: LocalTime, fine: Boolean) = if (fine) {
+        p("पिछली जाँच $date, ${at(time)}: घंटी ठीक है।", "Last checked $date ${clock(time)}: alarms are working.")
+    } else {
+        p("पिछली जाँच $date, ${at(time)}: घंटी में गड़बड़ है।", "Last checked $date ${clock(time)}: alarms are NOT working.")
+    }
+    val ringLoudness get() = p("घंटी कितनी तेज़ हो", "How loud to ring")
+    val loud get() = p("पूरी", "Full")
+    val medium get() = p("तेज़", "Loud")
+    val soft get() = p("धीमी", "Soft")
     val forceStop get() = p("ऐप को ‘ज़बरदस्ती बंद’ न करें: तब घंटी नहीं बजेगी जब तक ऐप फिर न खोलें।", "Do not force stop the app: nothing will ring until it is opened again.")
 
     val monthPage get() = p("महीने का पन्ना (डॉक्टर के लिए)", "Month page (for the doctor)")

@@ -1,7 +1,11 @@
 # Progress
 
 - Done: core (milestone 1), the moment (2), family side (4), month page and backup (5), screen-reader and large-letter checks (6).
-- In progress: milestone 3 proof on an emulator (`ci/alarms.py`, branch `claude/ci`), then README with a real screenshot.
+- Waiting: milestone 3 proof on an emulator. CI builds, tests, lints and uploads the APK; the emulator then lacked disk
+  space (run 51462778715). The fix is committed. Next: after 00:00 UTC, `git push origin claude/build:claude/ci`, read
+  the "Does it ring" and "Show the measurements" steps of the log, save the printed JSON as `results/alarms.json`,
+  add it to the README's table, and move to review. Artifacts cannot be downloaded from a session (blob host blocked).
+- Not built from the design: the phone's own speech when there is no recorded voice (the tumbler rings alone).
 - Core decisions beyond the design: the ring steps are 0, 5, 15, 30 minutes from the dose's time; nothing rings once
   it is late; "late" is at most 12 hours on; a press stamped before the dose's time or after "now" is ignored.
 - App decisions beyond the design: the sound is owned by the service alone (the page only shows); with several medicines

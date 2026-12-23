@@ -149,6 +149,8 @@ class FamilyActivity : Gated() {
         if (Health.broken(this) && plan.medicines.isNotEmpty()) {
             page.addView(button(w.broken + " " + w.health, 20, Look.BROKEN, Look.PAPER, border = Look.BROKEN) { health() }.lay(params(top = dp(12))))
         }
+        if (plan.medicines.isEmpty()) page.addView(say(w.aboutText.substringBefore("\n")).lay(params(top = dp(12))))
+        else page.addView(say(lastChecked()).lay(params(top = dp(12))))
         page.addView(say(w.medicines, 22).lay(params(top = dp(16))))
         for (m in plan.medicines) {
             page.addView(medicineRow(store, m) { edit(m) }.lay(params(top = dp(8))))
@@ -172,6 +174,12 @@ class FamilyActivity : Gated() {
         )
         items.forEachIndexed { i, (label, act) -> page.addView(plain(label) { act() }.apply { id = ID_MENU + i }.lay(params(top = dp(if (i == 0) 24 else 10)))) }
         show(page)
+    }
+
+    /** Said on the family's first page each time it is opened, from a check made at that moment. */
+    private fun lastChecked(): String {
+        val now = Clock.now().atZone(Clock.zone())
+        return w.lastChecked(w.date(now.toLocalDate()), now.toLocalTime(), !Health.broken(this))
     }
 
     // ---- about you ----
@@ -471,6 +479,11 @@ class FamilyActivity : Gated() {
         }
         if (status.has("missedAt")) {
             view.addView(plain(w.trialTitle) { store.update { remove("missedAt") }; trial() }.lay(params(top = dp(12))))
+        }
+        view.addView(say(w.ringLoudness, 22).lay(params(top = dp(24))))
+        val family = store.family()
+        for ((level, label) in listOf(100 to w.loud, 85 to w.medium, 55 to w.soft)) {
+            view.addView(choice(label, family.volume == level) { store.save(family.copy(volume = level)); health() }.lay(params(top = dp(8))))
         }
         view.addView(say(w.forceStop).lay(params(top = dp(24))))
         view.addView(plain(w.back) { home() }.lay(params(top = dp(16))))
