@@ -59,14 +59,50 @@ class FamilyActivity : Gated() {
     override fun onCreate(state: Bundle?) {
         store = Store(this)
         shown = YearMonth.from(Clock.now().atZone(Clock.zone()))
+        // An old phone may throw this screen away while the camera is open: come back where we were.
+        page = state?.getString("page") ?: "home"
+        state?.getBundle("draft")?.let { draft = draftOf(it) }
         super.onCreate(state)
     }
+
+    override fun onSaveInstanceState(out: Bundle) {
+        typed?.invoke()
+        super.onSaveInstanceState(out)
+        out.putString("page", page)
+        out.putBundle("draft", bundle(draft))
+    }
+
+    private fun bundle(d: Draft) = Bundle().apply {
+        putString("id", d.id)
+        putString("words", d.words)
+        putInt("quarters", d.quarters)
+        putStringArray("slots", d.slots.map { it.name }.toTypedArray())
+        putString("meal", d.meal.name)
+        putString("days", d.days)
+        putStringArray("weekdays", d.weekdays.map { it.name }.toTypedArray())
+        putString("course", d.course)
+        putString("stock", d.stock)
+        putInt("warn", d.warnDays)
+        putString("old", d.old?.id)
+    }
+
+    private fun draftOf(b: Bundle) = Draft(
+        b.getString("id")!!, b.getString("words")!!, b.getInt("quarters"),
+        b.getStringArray("slots")!!.map(Slot::valueOf).toSet(), Meal.valueOf(b.getString("meal")!!), b.getString("days")!!,
+        b.getStringArray("weekdays")!!.map(DayOfWeek::valueOf).toSet(), b.getString("course")!!, b.getString("stock")!!,
+        b.getInt("warn"), b.getString("old")?.let { store.plan().medicine(it) },
+    )
 
     override fun opened() {
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), ASK_NOTIFY)
         }
-        home()
+        when (page) {
+            in STEPS -> step(page)
+            "you" -> you()
+            "trial" -> trial()
+            else -> home()
+        }
     }
 
     override fun onResume() {
@@ -147,7 +183,7 @@ class FamilyActivity : Gated() {
         view.addView(phone.lay(params(top = dp(4))))
         view.addView(say(w.yourFace).lay(params(top = dp(14))))
         if (store.face.exists()) view.addView(FaceView(this, bitmap(store.face, 400)).lay(params(dp(96), dp(96), top = dp(6))))
-        fun keep() = store.save(store.family().copy(name = name.text.toString().trim().take(24), phone = phone.text.toString().filter { it.isDigit() || it == '+' }.take(16)))
+        fun keep() = store.save(store.family().copy(name = name.text.toString().trim().take(24), phone = w.plainDigits(phone.text.toString()).filter { it.isDigit() || it == '+' }.take(16)))
         view.addView(plain(w.takePhoto) { keep(); camera(ASK_FACE_CAMERA) }.lay(params(top = dp(8))))
         view.addView(plain(w.choosePhoto) { keep(); gallery(ASK_FACE_PICK) }.lay(params(top = dp(8))))
         view.addView(main(w.save) { keep(); home() }.apply { id = ID_NEXT }.lay(params(top = dp(20))))
@@ -340,7 +376,7 @@ class FamilyActivity : Gated() {
             d.days == "alternate" -> Days.Alternate((old?.days as? Days.Alternate)?.first ?: today())
             else -> Days.Every
         }
-        val count = d.stock.replace("½", ".5").replace("¼", ".25").replace("¾", ".75").toDoubleOrNull()
+        val count = w.plainDigits(d.stock).replace("½", ".5").replace("¼", ".25").replace("¾", ".75").toDoubleOrNull()
         val quarters = count?.let { (it * 4).toInt().coerceIn(0, 4000) }
         // The count is only "counted now" if somebody typed a different number.
         val before = old?.let { left(store.plan(), store.journal(), it, now, Clock.zone())?.quarters }
@@ -352,7 +388,7 @@ class FamilyActivity : Gated() {
         val medicine = Medicine(
             d.id, d.words, d.quarters, d.slots, d.meal, days,
             since = old?.since ?: now,
-            until = d.course.toLongOrNull()?.takeIf { it > 0 }?.let { today().plusDays(it - 1) },
+            until = w.plainDigits(d.course).toLongOrNull()?.takeIf { it > 0 }?.let { today().plusDays(it - 1) },
             stock = stock, warnDays = d.warnDays,
         )
         draftPhoto.takeIf { it.exists() }?.copyTo(store.photo(d.id), overwrite = true)

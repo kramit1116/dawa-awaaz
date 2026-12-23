@@ -87,10 +87,15 @@ class RingActivity : Activity() {
         }
         val medicine = dose?.let { plan.medicine(it.medicine) }
         if (dose == null || medicine == null) {
+            // A notification touched long after the ring: show the day, never nothing.
+            if (chosen == null && !trial && current == null) startActivity(Intent(this, MainActivity::class.java))
             finish()
             return
         }
         current = dose
+        // An unanswered page lets the screen sleep after two minutes, to save the battery.
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        handler.postDelayed({ window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }, 120_000)
         if (chosen == null) RingService.start(this, trial, medicine.id)
         if (!trial && schedule.state(dose, now) == State.LATE) late(dose, medicine) else ringing(dose, medicine)
         shownAt = SystemClock.elapsedRealtime()
@@ -152,7 +157,7 @@ class RingActivity : Activity() {
         )
         page.addView(
             photo(medicine).apply {
-                setOnClickListener { if (chosen == null) RingService.start(this@RingActivity, trial, medicine.id) }
+                setOnClickListener { if (chosen == null) RingService.start(this@RingActivity, trial, medicine.id, again = true) }
             }.lay(params(height = 0, weight = 1f, top = dp(10))),
         )
         val said = text("“${words(medicine)}”", fitted(if (small) 26 else 34), ink, bold = true, centre = true)
@@ -236,7 +241,10 @@ class RingActivity : Activity() {
     /** On to the next medicine of this ring, or away. */
     private fun advance(after: DoseId) {
         val more = !trial && chosen == null && schedule(store).ringing(Clock.now()).any { it != after }
-        if (more) next() else finish()
+        if (more) {
+            current = after
+            next()
+        } else finish()
     }
 
     /** The photo is gone and an empty paper is left. */

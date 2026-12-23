@@ -22,6 +22,7 @@ import android.os.Looper
  */
 class RingService : Service() {
     private var caller: Caller? = null
+    private var sounding: String? = null
     private val handler = Handler(Looper.getMainLooper())
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -33,10 +34,14 @@ class RingService : Service() {
         val medicine = show
             ?: (if (trial) store.plan().medicines.firstOrNull()?.id else schedule(store).ringing(Clock.now()).firstOrNull()?.medicine)
         channels(this)
-        caller?.stop()
-        caller = null
-        val playing = runCatching { Caller(this, store, medicine).also { it.start { handler.post(::fallQuiet) } } }.getOrNull()
+        // The full-screen page asks for the same medicine a moment after the ring began: let it play on.
+        val same = caller != null && medicine == sounding && intent?.getBooleanExtra(EXTRA_AGAIN, false) != true
+        val playing = if (same) caller else {
+            caller?.stop()
+            runCatching { Caller(this, store, medicine).also { it.start { handler.post(::fallQuiet) } } }.getOrNull()
+        }
         caller = playing
+        sounding = medicine
         val note = notification(this, if (playing != null) QUIET else LOUD, trial, ongoing = true)
         if (Build.VERSION.SDK_INT >= 34) startForeground(NOTE, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED)
         else startForeground(NOTE, note)
@@ -63,9 +68,10 @@ class RingService : Service() {
         const val QUIET = "ring_quiet"
         const val EXTRA_TRIAL = "trial"
         const val EXTRA_MEDICINE = "medicine"
+        const val EXTRA_AGAIN = "again"
 
-        fun start(context: Context, trial: Boolean = false, medicine: String? = null) {
-            val i = Intent(context, RingService::class.java).putExtra(EXTRA_TRIAL, trial).putExtra(EXTRA_MEDICINE, medicine)
+        fun start(context: Context, trial: Boolean = false, medicine: String? = null, again: Boolean = false) {
+            val i = Intent(context, RingService::class.java).putExtra(EXTRA_TRIAL, trial).putExtra(EXTRA_MEDICINE, medicine).putExtra(EXTRA_AGAIN, again)
             try {
                 context.startForegroundService(i)
             } catch (e: RuntimeException) {

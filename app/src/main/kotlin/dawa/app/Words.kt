@@ -71,6 +71,9 @@ class Words(val hi: Boolean) {
         Meal.AFTER -> p("खाने के बाद", "After food")
     }
 
+    /** Digits from any keyboard, as the plain ones. */
+    fun plainDigits(s: String) = s.map { c -> Character.digit(c, 10).let { if (it >= 0) '0' + it else c } }.joinToString("")
+
     fun clock(t: LocalTime): String {
         val h = (t.hour + 11) % 12 + 1
         val m = "%02d".format(t.minute)

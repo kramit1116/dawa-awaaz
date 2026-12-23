@@ -61,7 +61,8 @@ class MainActivity : Activity() {
         val journal = store.journal()
         val schedule = schedule(store)
         val now = Clock.now()
-        val today = now.atZone(Clock.zone()).toLocalDate()
+        // The day turns at four in the morning: at one o'clock, last night's medicine is still "today's".
+        val today = now.atZone(Clock.zone()).minusHours(4).toLocalDate()
         val doses = schedule.day(today)
         val present = presentSlot(now.local().hour)
 

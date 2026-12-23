@@ -143,8 +143,12 @@ class SystemReceiver : BroadcastReceiver() {
                 val boot = Clock.now().toEpochMilli() - SystemClock.elapsedRealtime()
                 if (kotlin.math.abs(Store(context).status.optLong("bootedAt") - boot) > 60_000) Alarms.booted(context) else Alarms.wake(context)
             }
+            // Somebody moved the clock: rings planned by the old clock are not "missed".
+            Intent.ACTION_TIME_CHANGED -> {
+                Store(context).savePlanned(emptyList())
+                Alarms.wake(context)
+            }
             Intent.ACTION_MY_PACKAGE_REPLACED,
-            Intent.ACTION_TIME_CHANGED,
             Intent.ACTION_TIMEZONE_CHANGED,
             AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED,
             -> Alarms.wake(context)
