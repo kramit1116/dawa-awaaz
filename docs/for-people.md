@@ -1,0 +1,30 @@
+# What only a person can judge
+
+Not tested with real people yet, and not yet run on a real phone.
+
+## Try it (about half an hour, on the phone that will be used)
+
+1. Install the APK. Open it, press **परिवार**, type the two numbers, add one medicine with a real photo and your own voice.
+2. Do the trial: lock the phone, put it down, wait two minutes.
+3. Restart the phone, **do not unlock it**, wait for the next ring.
+4. Leave it untouched for three days with the morning and night doses set. Did every ring come?
+5. Ring it at night with the phone across the room. Loud enough? Is the tumbler pleasant or alarming?
+6. Hand it to the person it is for and say nothing. Do they press the green button without being told? An hour later ask "did you take it?" and watch whether the day page answers them.
+7. Turn TalkBack on and answer one ring.
+
+Also ask: did the voice make them smile, or did it make them sad?
+
+## Hindi to check
+
+All words are in `app/src/main/kotlin/dawa/app/Words.kt`. Please read these aloud; they are the ones I am least sure of:
+
+- अभी बाक़ी (still to take), थोड़ी देर बाद (in a little while), ले ली (taken)
+- "देर हो गई है। पहले रिंकू या डॉक्टर से पूछिए।"
+- "घंटी बंद है। रिंकू को बताइए।"
+- गोली is used for every tablet or capsule. Syrups and injections have no word or picture yet.
+- ‘परेशान न करें’, ‘ज़बरदस्ती बंद’, ‘ऑटोस्टार्ट’: do these match what the phone's own settings say?
+
+## Questions for the owner
+
+- Should the family be told when a dose is not answered? It needs a server or SMS, so it was left out.
+- If it ever goes to Google Play: does a medicine reminder count as an alarm app for the `USE_EXACT_ALARM` permission?
