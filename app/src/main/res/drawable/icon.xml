@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A steel tumbler with its spoon, on mango. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#f7dd98" android:pathData="M54,2a52,52 0,1 1,-0.1 0z" />
+    <path android:fillColor="#dfe5e8" android:strokeColor="#1c2233" android:strokeWidth="3" android:pathData="M33,40L75,40L69,86Q54,92 39,86Z" />
+    <path android:fillColor="#1c2233" android:pathData="M33,40Q54,33 75,40Q54,47 33,40z" />
+    <path android:strokeColor="#1c2233" android:strokeWidth="6" android:strokeLineCap="round" android:pathData="M52,42L70,17" />
+    <path android:strokeColor="#c4461f" android:strokeWidth="4" android:strokeLineCap="round" android:pathData="M24,30Q18,38 22,48M84,26Q92,36 87,48" />
+</vector>

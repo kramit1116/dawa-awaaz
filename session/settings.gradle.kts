@@ -9,3 +9,4 @@ dependencyResolutionManagement {
 rootProject.name = "dawa-session"
 include(":core")
 project(":core").projectDir = file("../core")
+include(":app")
