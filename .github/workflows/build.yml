@@ -19,10 +19,13 @@ jobs:
           retention-days: 14
       - name: Start an emulator
         run: ci/emulator.sh
+        timeout-minutes: 14
       - name: The PDF on a real Android
         run: ./gradlew --no-daemon :app:connectedDebugAndroidTest
+        timeout-minutes: 8
       - name: Does it ring
         run: python3 ci/alarms.py app/build/outputs/apk/debug/app-debug.apk
+        timeout-minutes: 25
       - name: Lint
         if: always()
         run: ./gradlew --no-daemon :app:lintDebug || { cat app/build/reports/lint-results-debug.txt; exit 1; }

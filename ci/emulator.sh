@@ -7,13 +7,18 @@ echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sud
 sudo udevadm control --reload-rules
 sudo udevadm trigger --name-match=kvm
 MANAGER="$SDK/cmdline-tools/latest/bin"
+# avdmanager and the emulator do not agree on where devices live unless told.
+export ANDROID_AVD_HOME="$HOME/.android/avd"
+mkdir -p "$ANDROID_AVD_HOME"
 yes | "$MANAGER/sdkmanager" --install "$IMAGE" emulator platform-tools >/dev/null || true
 echo no | "$MANAGER/avdmanager" create avd -f -n test -k "$IMAGE" -d pixel_5
 echo "$SDK/platform-tools" >> "$GITHUB_PATH"
 nohup "$SDK/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
-"$SDK/platform-tools/adb" wait-for-device
+EMULATOR=$!
+# Give up as soon as the emulator dies, and never wait more than ten minutes.
 for _ in $(seq 1 120); do
-  [ "$("$SDK/platform-tools/adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && exit 0
+  [ "$(timeout 20 "$SDK/platform-tools/adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && exit 0
+  kill -0 "$EMULATOR" 2>/dev/null || break
   sleep 5
 done
 cat emulator.log
