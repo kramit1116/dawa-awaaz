@@ -1,10 +1,9 @@
 # Progress
 
 - Done: core (milestone 1), the moment (2), family side (4), month page and backup (5), screen-reader and large-letter checks (6).
-- Milestone 3 on the emulator: run 51515030983 rang all four times (`results/alarms.json`), but its Doze ring was not in
-  Doze ("stopped at INACTIVE": an alarm clock due within the hour blocks it). `ci/alarms.py` now shortens that window
-  and fails if the phone does not doze. Next: after 2026-12-25 00:00 UTC `git push origin claude/build:claude/ci`; when
-  green, copy the printed JSON to `results/alarms.json`, fix the README's table row, then review.
+- Milestone 3: CI run 51619334997 on `fd5efc6` is green, four rings of four including deep Doze (`results/alarms.json`).
+  Since then only one small change not yet run in CI: playing a recording back restores the alarm volume (session test).
+  Next: review.
 - Done since: the phone's own speech when no voice is recorded (not heard on any device).
 - Core decisions beyond the design: the ring steps are 0, 5, 15, 30 minutes from the dose's time; nothing rings once
   it is late; "late" is at most 12 hours on; a press stamped before the dose's time or after "now" is ignored.

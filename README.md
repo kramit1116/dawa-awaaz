@@ -74,4 +74,4 @@ synthesised in code. Why it is this way: [docs/design.md](docs/design.md). Credi
 |---|---|---|
 | Made-up lives through the scheduling core (power cuts, moved clocks, time zones) | 10,000 lives: 0 rings after "taken", 0 doses lost | [results/core.json](results/core.json) |
 | The ring's sound | 99.9% of its energy between 500 and 2000 Hz; nobody has listened to it | [results/ring.json](results/ring.json) |
-| Rings on an Android 15 emulator, PIN-locked: ordinary, under Do Not Disturb, after a restart nobody unlocked | 3 of 3: sound, page over the lock, stopped by the press. A fourth run meant for deep Doze never entered Doze, so Doze is not measured | [results/alarms.json](results/alarms.json) |
+| Rings on an Android 15 emulator, PIN-locked: ordinary, in deep Doze, under Do Not Disturb, after a restart nobody unlocked | 4 of 4: sound within 1 s, page over the lock, stopped by the press. The slow emulator took 21 to 24 s to draw the page. No real phone has been tried | [results/alarms.json](results/alarms.json) |
