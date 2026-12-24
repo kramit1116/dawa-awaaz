@@ -73,7 +73,7 @@ Set up in one sitting, one question on a page, in Hindi or English.
 **A new voice from far away.** Rinku can send a voice note through any messenger; whoever is near Dadi shares it to Dawa Awaaz and picks the photo it belongs to. No network
 in our app, and the voice can be fresh each month. Same gate as the family side.
 
-**The month page.** Medicines down, days across: filled = marked taken, ring = no answer, dash = not due, cross-hatch = phone was off. Shapes, not colours. Shared as an A4 PDF or a
+**The month page.** Medicines down, days across: filled = marked taken, ring = no answer, dash = not due, cross-hatch = no ring came: the phone was off, or had stopped the app. Shapes, not colours. Shared as an A4 PDF or a
 picture. At the bottom: "This shows what was pressed on the phone, not what was swallowed."
 
 **Is it working?** One page in plain words, a tick or a stop sign for each: rings are allowed, over the lock screen, alarm volume, Do Not Disturb, battery, restarted
@@ -88,8 +88,10 @@ A silent failure is the only real disaster here, so nothing hangs on one thread.
    apps; whether a medicine alarm counts is for the owner to ask if it ever goes to Play.
 2. **The sound.** (a) A full-screen activity that is visible plays tumbler and voice; (b) a foreground service plays them if the activity cannot come up; (c) the notification channel itself has the tumbler as its sound
    with alarm usage, so the *system* rings even if our own audio is refused. Never two at once: (c) stops when (a) or (b) is heard.
-3. **The watchman.** Each ring is written down when it is planned and again when it happens. Whenever our code runs (a ring, a restart, the app opened, a silent check once at 4 a.m.) the two lists are compared. A planned ring that
-   never came turns on the strip on Dadi's side and the stop sign on the family's.
+3. **The watchman.** Each ring is written down when it is planned (about 200 ahead, far more than are set as alarms) and again when it happens. Whenever our code runs (a ring, a restart, the app opened, a silent check once at 4 a.m.) the two lists are compared. A planned ring that
+   never came turns on the strip on Dadi's side and the stop sign on the family's. The strip goes with the next ring that comes; the family's page keeps a count of thirty days.
+   It excuses a ring only when it knows why: the running app heard the phone shut down, or the clock was moved over that moment (wall time against uptime). After a restart it did not hear about,
+   it cannot know whether the phone was off or had stopped the app, and says exactly that. A flat battery therefore raises the strip too; that is the honest side to err on.
 
 Plan everything again on: restart (`LOCKED_BOOT_COMPLETED` and `BOOT_COMPLETED`), app update, time set, time zone, permission change, any edit. **Medicines, photos and voices live in device-protected storage**, so it rings
 after a power cut at night, before anyone has unlocked the phone. The family page says that they are therefore not hidden behind the screen lock.
@@ -112,7 +114,8 @@ Plain Kotlin and `java.time`, no Android in it. A dose is known by **medicine, l
 
 - One dose has at most one "taken". It never rings again after that, whatever the clock does.
 - Another time zone: doses move to the new local time; today's answered ones stay answered. A summer-time gap rings at the next real minute, a repeated hour rings once.
-- Phone off: on return only what is due within the last hour rings. Older doses show "phone was off" and are not chased.
+- Phone off, or the app stopped: on return only what is due within the last hour rings. Older doses are not chased; they say no ring came, and past halfway they ask to phone first like any late dose.
+- A page left open grows late where it lies. A night time after midnight belongs to the evening before; the four times must keep their order.
 - Clock moved forward by days: no storm of rings. Moved back: nothing answered is asked again.
 - Pills are counted in quarters, as whole numbers. "Runs out on" is found by walking the plan forward, so weekdays and course ends are right. The count never goes below zero, and it never stops a ring.
 - Editing a plan never changes what was answered before.
@@ -161,7 +164,7 @@ their medicine: a short search found no controlled study of it.
 |---|---|
 | It does not ring | the three ways, the trial, the watchman, and honest words |
 | "Taken" pressed from habit, without taking | nothing can prevent it; the voice says "with food", the photo stays until the press, the month page says what it shows |
-| The voice of someone who has died, or a quarrel in the family | voices can be changed or removed in two touches; the tumbler alone is a full reminder |
+| The voice of someone who has died, or a quarrel in the family | a voice can be changed, or put away in two touches (the recording is kept and can be brought back); the tumbler alone is a full reminder |
 | Two people use one phone | not supported in this version. Say so |
 | The family never comes back to refill the stock count | the count can say "do not know" and be quiet; it never blocks |
 

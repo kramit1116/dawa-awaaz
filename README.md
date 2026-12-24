@@ -29,7 +29,8 @@ A release meant for keeping needs a signing key of your own.
 
 - With no voice recorded, the tumbler rings and the phone reads the family's words aloud, if it has speech in that language.
 - Rings over the lock screen, repeats after 5, 15 and 30 minutes, and then rests. It is never called "missed", only "still to take".
-- Late (more than halfway to the next dose): asks to phone the family or the doctor first.
+- While the phone is in use, a note with the medicine's picture and name appears; opening the app then shows the green button.
+- Late (more than halfway to the next dose): asks to phone the family or the doctor first, also on a page that was left open all day.
 - Counts pills and says, a few days early, that they will run out.
 - A month page for the doctor, as PDF or picture. Shapes, not colours. It shows what was pressed, not what was swallowed.
 - A new voice note sent from far away can be shared into the app from any messenger.
@@ -41,12 +42,13 @@ No account, no ads, no internet permission. Photos and voices stay on the phone,
 
 A reminder that silently stops is the real danger, so nothing hangs on one thing: each ring is set as its own alarm; a foreground service plays
 the sound; if that may not start, the system's notification channel rings instead. Restarts, updates, changed clocks and time zones plan everything again.
-A watchman compares rings planned with rings that came, and tells both sides.
+A watchman compares rings planned with rings that came, and tells both sides. The family's page counts the doses of the last 30 days for which no ring came.
 
 ## Limits
 
 - Some makers stop apps that are left unused. No app can promise otherwise: do the trial, and look at "last ring" when you visit.
 - Do not force stop the app: nothing rings until it is opened again.
+- After a restart the app cannot always tell "the phone was off" from "the phone had stopped the app". It then warns, even if it was only a flat battery.
 - One person per phone. Tablets and capsules only; no syrups or injections.
 - Hindi and English. The Hindi has not been checked by a second person ([what to check](docs/for-people.md)).
 - Not tried on a real phone. A voice note in a compressed format is decoded by the phone and has not been tried.

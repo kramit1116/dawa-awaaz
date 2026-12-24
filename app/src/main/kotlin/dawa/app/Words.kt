@@ -175,8 +175,8 @@ class Words(val hi: Boolean) {
     val hSound get() = p("अपनी आवाज़ में घंटी बज पाती है", "The ring with the family’s voice can play")
     val hWatch get() = p("कोई घंटी छूटी नहीं", "No ring has been missed")
     fun missedRings(lost: Int, all: Int, last: LocalDate) = p(
-        "पिछले 30 दिन में $all में से $lost खुराक पर घंटी नहीं आई। आख़िरी: ${date(last)}। फ़ोन बंद था, या उसने ऐप रोक दिया था।",
-        "In the last 30 days no ring came for $lost of $all doses, the last on ${date(last)}. The phone was off, or it stopped this app.",
+        "पिछले 30 दिन में $all में से $lost खुराक पर घंटी नहीं आई। आख़िरी: ${date(last)}। फ़ोन बंद था, या उसने ऐप रोक दिया था",
+        "In the last 30 days no ring came for $lost of $all doses, the last on ${date(last)}. The phone was off, or it stopped this app",
     )
     val ok get() = p("ठीक है", "Fine")
     val notOk get() = p("ठीक करें", "Needs fixing")

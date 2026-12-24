@@ -1,6 +1,6 @@
 """Does it ring? Run against an emulator with the debug APK installed:  python3 ci/alarms.py
 
-Four rings, all over a PIN-locked screen: ordinary, in deep Doze, under Do Not Disturb, and after a
+A fifth ring comes with the phone unlocked and another app open. Four rings, all over a PIN-locked screen: ordinary, in deep Doze, under Do Not Disturb, and after a
 restart that nobody has unlocked. For each: did our alarm sound start, did the page come up, did a
 press on the green button stop it, how late was it, and how long after the alarm's minute the page was
 seen (a software emulator, just restarted, can take many seconds to draw it). Writes results/alarms.json.
@@ -148,6 +148,46 @@ def ring(name, at):
     return result
 
 
+def in_the_hand(at):
+    """A ring while the phone is unlocked and another app is open. Android shows a small note, not our page."""
+    print(f"--- unlocked, another app open: due {at:%H:%M}", flush=True)
+    shell("input keyevent WAKEUP; wm dismiss-keyguard; am start -W -a android.settings.SETTINGS")
+    while device_now() < at - timedelta(seconds=5):
+        time.sleep(5)
+    heard = None
+    while heard is None and device_now() < at + timedelta(seconds=40):
+        if sounding():
+            heard = device_now()
+        else:
+            time.sleep(1)
+    time.sleep(2)
+    shot("unlocked-another-app")
+    note = shell(f"dumpsys notification --noredact | grep -A40 'pkg={PKG}' | head -80")
+    # Whoever cannot read hears the voice and opens the app: the green button has to be there.
+    shell(f"am start -W -n {PKG}/dawa.app.MainActivity")
+    page = None
+    for _ in range(5):
+        page = button("ले ली")
+        if page:
+            break
+        time.sleep(2)
+    shot("unlocked-app-opened")
+    result = {
+        "scenario": "unlocked-another-app",
+        "soundStarted": heard is not None,
+        "noteCarriesTheMedicine": "अनलॉक वाली" in note,
+        "pageWhenAppOpened": page is not None,
+        "stoppedAfterPress": False,
+    }
+    if page:
+        time.sleep(1)
+        shell(f"input tap {page[0]} {page[1]}")
+        time.sleep(3)
+        result["stoppedAfterPress"] = not sounding()
+    print(json.dumps(result, ensure_ascii=False), flush=True)
+    return result
+
+
 def main():
     adb("wait-for-device")
     adb("install", "-r", "-g", sys.argv[1])
@@ -204,6 +244,16 @@ def main():
     unlocked_state = shell("am get-started-user-state 0").strip()
     results.append({**ring("restart-not-unlocked", times["NIGHT"]), "userState": unlocked_state or locked.strip()})
 
+    # A second medicine, at a new night time, for the one ring with the phone in the hand.
+    soon = device_now().replace(second=0) + timedelta(minutes=2)
+    plan["times"]["NIGHT"] = f"{soon:%H:%M}"
+    plan["medicines"].append({**plan["medicines"][0], "id": "pink", "words": "अनलॉक वाली", "slots": ["NIGHT"]})
+    shell(f"am force-stop {PKG}")
+    put("plan.json", json.dumps(plan, ensure_ascii=False).encode())
+    put("media/pink.jpg", Path("ci/strip.jpg").read_bytes())
+    shell(f"am start -W -n {PKG}/dawa.app.MainActivity", check=True)
+    results.append(in_the_hand(soon))
+
     out = {
         "what": "ci/alarms.py on a GitHub Actions emulator",
         "android": shell("getprop ro.build.version.release").strip(),
@@ -215,7 +265,8 @@ def main():
     Path("results/alarms.json").write_text(json.dumps(out, indent=2, ensure_ascii=False) + "\n")
     print(json.dumps(out, indent=2, ensure_ascii=False))
     shell("locksettings clear --old 1234")
-    bad = [r["scenario"] for r in results if not (r["soundStarted"] and r["pageOverLockScreen"] and r["stoppedAfterPress"])]
+    bad = [r["scenario"] for r in results if not (r["soundStarted"] and r.get("pageOverLockScreen", r.get("pageWhenAppOpened")) and r["stoppedAfterPress"])]
+    bad += [r["scenario"] + " (the note has no medicine)" for r in results if r.get("noteCarriesTheMedicine") is False]
     bad += [r["scenario"] + " (the phone never dozed)" for r in results if r.get("deviceIdleState", "IDLE") != "IDLE"]
     if bad:
         sys.exit(f"failed: {', '.join(bad)}")
