@@ -2,7 +2,8 @@
 
 Four rings, all over a PIN-locked screen: ordinary, in deep Doze, under Do Not Disturb, and after a
 restart that nobody has unlocked. For each: did our alarm sound start, did the page come up, did a
-press on the green button stop it, and how late was it. Writes results/alarms.json.
+press on the green button stop it, how late was it, and how long after the alarm's minute the page was
+seen (a software emulator, just restarted, can take many seconds to draw it). Writes results/alarms.json.
 """
 
 import json
@@ -61,11 +62,16 @@ def sounding():
     return any(mine in line and "state:started" in line and "USAGE_ALARM" in line for line in players())
 
 
-def button(label):
-    """The middle of a button on the screen, from the accessibility tree."""
+def screen_xml():
+    """The accessibility tree of what is on the screen."""
     # Not /sdcard: it does not exist until the phone is unlocked, which is the case one ring tests.
     shell("uiautomator dump /data/local/tmp/ui.xml")
-    xml = shell("cat /data/local/tmp/ui.xml; rm -f /data/local/tmp/ui.xml")
+    return shell("cat /data/local/tmp/ui.xml; rm -f /data/local/tmp/ui.xml")
+
+
+def button(label):
+    """The middle of a button on the screen."""
+    xml = screen_xml()
     found = re.search(rf'text="{label}"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml)
     if not found:
         return None
@@ -97,17 +103,26 @@ def ring(name, at):
             heard = device_now()
             break
         time.sleep(1)
-    time.sleep(4)
     if heard is None:
         print("\n".join(players()[-12:]))
+    # The page can follow the sound by some seconds. Look until shortly before the ringing minute ends.
+    page, seen = None, None
+    while True:
+        page = button("ले ली")
+        if page:
+            seen = device_now()
+            break
+        if device_now() > at + timedelta(seconds=50):
+            break
+        time.sleep(2)
     shot(name)
-    page = button("ले ली")
     result = {
         "scenario": name,
         "soundStarted": heard is not None,
         "secondsUntilSoundSeen": None if heard is None else max(0, int((heard - at).total_seconds())),
         "secondsLateByTheAppsOwnClock": None,
         "pageOverLockScreen": page is not None,
+        "secondsUntilPageSeen": None if seen is None else max(0, int((seen - at).total_seconds())),
         "stoppedAfterPress": False,
     }
     if page:
@@ -121,6 +136,10 @@ def ring(name, at):
         unlock()
     result["secondsLateByTheAppsOwnClock"] = status().get("lastRingLate")
     if heard is None or page is None:
+        print("on the screen:", re.findall(r'(?:text|package)="([^"]+)"', screen_xml())[:40])
+        print(shell("dumpsys power | grep -E 'mWakefulness=|Display Power'; dumpsys window | grep -E 'mCurrentFocus|isKeyguardShowing|mDreamingLockscreen'"))
+        print(shell("logcat -d -b all | grep -iE 'RingActivity|fullscreen|full.screen|BackgroundActivity|START u0.*dawa' | tail -30"))
+        print(shell("dumpsys activity service SystemUIService | grep -iE 'fsi|fullscreen' | grep -i dawa | tail -20"))
         print(shell(f"dumpsys notification --noredact | grep -A8 'pkg={PKG}' | head -30"))
         print(shell(f"logcat -d --uid={uid()} | tail -60"))
         print(shell("logcat -d -s dawa:* | tail -40"))
