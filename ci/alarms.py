@@ -183,10 +183,13 @@ def main():
 
     shell("input keyevent SLEEP; dumpsys battery unplug")
     time.sleep(3)
+    # Android will not go into deep Doze while an alarm clock is due within the hour, and ours always is.
+    # Shorten that wait for this one ring, or nothing about Doze is tested at all.
+    shell("device_config put device_idle min_time_to_alarm 1000")
     print(shell("dumpsys deviceidle enable all; dumpsys deviceidle force-idle deep"))
     idle = shell("dumpsys deviceidle get deep").strip()
     results.append({**ring("deep-doze", times["NOON"]), "deviceIdleState": idle})
-    shell("dumpsys deviceidle unforce; dumpsys battery reset")
+    shell("dumpsys deviceidle unforce; dumpsys battery reset; device_config delete device_idle min_time_to_alarm")
 
     shell("input keyevent SLEEP; cmd notification set_dnd priority")
     results.append(ring("do-not-disturb", times["EVENING"]))
@@ -213,6 +216,7 @@ def main():
     print(json.dumps(out, indent=2, ensure_ascii=False))
     shell("locksettings clear --old 1234")
     bad = [r["scenario"] for r in results if not (r["soundStarted"] and r["pageOverLockScreen"] and r["stoppedAfterPress"])]
+    bad += [r["scenario"] + " (the phone never dozed)" for r in results if r.get("deviceIdleState", "IDLE") != "IDLE"]
     if bad:
         sys.exit(f"failed: {', '.join(bad)}")
 
