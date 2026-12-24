@@ -51,6 +51,22 @@ class FamilyTest {
         v!!.performClick()
     }
 
+    @Test fun hearingARecordingBackLeavesTheAlarmVolumeAsItWas() {
+        val audio = app.getSystemService(android.media.AudioManager::class.java)
+        audio.setStreamVolume(android.media.AudioManager.STREAM_ALARM, 1, 0)
+        val store = Store(app)
+        store.voice("draft").writeBytes(store.voice("pink").readBytes())
+        val a = open()
+        val caller = Caller(a, store, "draft")
+        var finished = false
+        caller.start { a.runOnUiThread { caller.stop(); finished = true } }
+        repeat(100) {
+            if (!finished) { Thread.sleep(50); shadowOf(android.os.Looper.getMainLooper()).idle() }
+        }
+        assertTrue("the playback never ended", finished)
+        assertEquals(1, audio.getStreamVolume(android.media.AudioManager.STREAM_ALARM))
+    }
+
     @Test fun theGateKeepsAStrayThumbOut() {
         val a = Robolectric.buildActivity(FamilyActivity::class.java).setup().get()
         a.shot("gate")

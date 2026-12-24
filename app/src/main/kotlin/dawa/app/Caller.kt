@@ -93,10 +93,8 @@ class Caller(private val context: Context, private val store: Store, medicine: S
             played.onFailure { if (!stopped) Log.w("dawa", "the ring broke off", it) }
             // Only this thread writes to the track, so only this thread may let it go.
             runCatching { t.release() }
-            if (!stopped) {
-                handler.post { runCatching { speech?.shutdown() } }
-                done()
-            }
+            // Whoever started it calls stop(), which puts the volume back and lets the speech go.
+            if (!stopped) done()
         }
     }
 

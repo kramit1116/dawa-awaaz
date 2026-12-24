@@ -333,7 +333,7 @@ class FamilyActivity : Gated() {
         if (draftVoice.exists() && !recording) {
             addView(plain(w.listen) {
                 listening?.stop()
-                listening = runCatching { Caller(this@FamilyActivity, store, DRAFT).also { it.start {} } }.getOrNull()
+                listening = runCatching { Caller(this@FamilyActivity, store, DRAFT).also { c -> c.start { runOnUiThread { c.stop() } } } }.getOrNull()
             }.lay(params(top = dp(10))))
         } else if (!recording) {
             addView(say(w.noVoice).lay(params(top = dp(14))))
