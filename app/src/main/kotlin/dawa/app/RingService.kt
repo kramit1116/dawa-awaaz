@@ -24,6 +24,7 @@ import android.util.Log
 class RingService : Service() {
     private var caller: Caller? = null
     private var sounding: String? = null
+    private var trialNow = false
     private val handler = Handler(Looper.getMainLooper())
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -31,6 +32,7 @@ class RingService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val store = Store(this)
         val trial = intent?.getBooleanExtra(EXTRA_TRIAL, false) == true
+        trialNow = trial
         val show = intent?.getStringExtra(EXTRA_MEDICINE)
         val medicine = show
             ?: (if (trial) store.plan().medicines.firstOrNull()?.id else schedule(store).ringing(Clock.now()).firstOrNull()?.medicine)
@@ -46,10 +48,32 @@ class RingService : Service() {
         }
         caller = playing
         sounding = medicine
-        val note = notification(this, if (playing != null) QUIET else LOUD, trial, ongoing = true)
-        if (Build.VERSION.SDK_INT >= 34) startForeground(NOTE, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED)
-        else startForeground(NOTE, note)
+        val note = notification(this, if (playing != null) QUIET else LOUD, trial, ongoing = true, medicine = medicine)
+        handler.removeCallbacks(endPlain)
+        runCatching {
+            if (Build.VERSION.SDK_INT >= 34) startForeground(NOTE, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED)
+            else startForeground(NOTE, note)
+        }.onFailure {
+            // Refused: the system's own ring is what is left, and it must still be heard.
+            Log.w("dawa", "not allowed to stay in front", it)
+            caller?.stop()
+            caller = null
+            getSystemService(NotificationManager::class.java).notify(NOTE, notification(this, LOUD, trial, ongoing = false, medicine = medicine))
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        // The system's ring repeats until it is stopped, so it gets the same minute as ours.
+        if (playing == null) handler.postDelayed(endPlain, MINUTE_MS)
         return START_NOT_STICKY
+    }
+
+    private val endPlain = Runnable {
+        // The same note, on the channel that makes no sound: the insistent one goes.
+        val manager = getSystemService(NotificationManager::class.java)
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        manager.cancel(NOTE)
+        manager.notify(NOTE, notification(this, QUIET, trialNow, ongoing = false, medicine = sounding))
+        stopSelf()
     }
 
     /** The minute is over. The note stays on the screen; the sound and the service go. */
@@ -61,6 +85,7 @@ class RingService : Service() {
     }
 
     override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
         caller?.stop()
         caller = null
         super.onDestroy()
@@ -68,6 +93,7 @@ class RingService : Service() {
 
     companion object {
         const val NOTE = 1
+        const val MINUTE_MS = 60_000L
         const val LOUD = "ring_loud"
         const val QUIET = "ring_quiet"
         const val EXTRA_TRIAL = "trial"
@@ -81,7 +107,7 @@ class RingService : Service() {
             } catch (e: RuntimeException) {
                 // Not allowed to start: the system can still ring for us.
                 channels(context)
-                context.getSystemService(NotificationManager::class.java).notify(NOTE, notification(context, LOUD, trial, ongoing = false))
+                context.getSystemService(NotificationManager::class.java).notify(NOTE, notification(context, LOUD, trial, ongoing = false, medicine = medicine))
             }
         }
 
@@ -114,23 +140,36 @@ class RingService : Service() {
             )
         }
 
-        fun notification(context: Context, channel: String, trial: Boolean, ongoing: Boolean): Notification {
+        /**
+         * While the phone is in someone's hand Android shows this small note instead of the whole page,
+         * so it carries the medicine's own picture and the family's words.
+         */
+        fun notification(context: Context, channel: String, trial: Boolean, ongoing: Boolean, medicine: String? = null): Notification {
+            val store = Store(context)
+            val plan = store.plan()
+            val id = medicine
+                ?: if (trial) plan.medicines.firstOrNull()?.id else schedule(store).ringing(Clock.now()).firstOrNull()?.medicine
+            val shown = id?.let { plan.medicine(it) }
+            val picture = id?.let { bitmap(store.photo(it), 480) }
             val open = PendingIntent.getActivity(
                 context, if (trial) 2 else 1,
                 Intent(context, RingActivity::class.java).putExtra(EXTRA_TRIAL, trial).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
             val w = words(context)
-            val note = Notification.Builder(context, channel)
+            val builder = Notification.Builder(context, channel)
                 .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-                .setContentTitle(w.channelRing)
-                .setContentText(w.remainingLabel)
+                .setContentTitle(shown?.words ?: w.channelRing)
+                .setContentText(w.pressHere)
                 .setCategory(Notification.CATEGORY_ALARM)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setContentIntent(open)
                 .setFullScreenIntent(open, true)
                 .setOngoing(ongoing)
-                .build()
+            if (picture != null) builder.setLargeIcon(picture).setStyle(Notification.BigPictureStyle().bigPicture(picture))
+            // With nobody to stop it, the system's ring is taken away after its minute.
+            if (channel == LOUD && !ongoing) builder.setTimeoutAfter(MINUTE_MS)
+            val note = builder.build()
             // The third way keeps sounding until somebody looks.
             if (channel == LOUD) note.flags = note.flags or Notification.FLAG_INSISTENT
             return note

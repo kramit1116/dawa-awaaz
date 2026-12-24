@@ -37,6 +37,8 @@ class Store(val dir: File) {
 
     fun photo(medicine: String) = File(media, "$medicine.jpg")
     fun voice(medicine: String) = File(media, "$medicine.wav")
+    /** A recording somebody asked not to hear. */
+    fun awayVoice(medicine: String) = File(media, "$medicine.away.wav")
     val face get() = File(media, "family.jpg")
 
     private fun write(file: File, text: String) {
@@ -143,7 +145,7 @@ class Store(val dir: File) {
         o.put("kind", event.javaClass.simpleName)
         if (event is Event.OfDose) o.put("med", event.dose.medicine).put("date", event.dose.date.toString()).put("slot", event.dose.slot.name)
         if (event is Event.Taken) o.put("quarters", event.quarters)
-        if (event is Event.Off) o.put("from", event.from.toEpochMilli())
+        if (event is Event.Off) o.put("from", event.from.toEpochMilli()).put("sure", event.sure)
         val torn = journalFile.length() > 0 && java.io.RandomAccessFile(journalFile, "r").use {
             it.seek(it.length() - 1)
             it.read() != '\n'.code
@@ -162,7 +164,7 @@ class Store(val dir: File) {
             "Taken" -> Event.Taken(dose(), at, o.getInt("quarters"))
             "Later" -> Event.Later(dose(), at)
             "Undone" -> Event.Undone(dose(), at)
-            "Off" -> Event.Off(Instant.ofEpochMilli(o.getLong("from")), at)
+            "Off" -> Event.Off(Instant.ofEpochMilli(o.getLong("from")), at, o.optBoolean("sure"))
             else -> error("unknown event")
         }
     }
@@ -194,6 +196,23 @@ class Store(val dir: File) {
 
     fun update(change: JSONObject.() -> Unit) {
         status = status.apply(change)
+    }
+
+    /**
+     * The doses of the last thirty days that a ring came for, or none did, each with when. A dose rings
+     * up to four times, so it is doses that are counted: one that rang at any step is not a lost one.
+     */
+    fun doses(came: Boolean): Map<String, Long> {
+        val o = status.optJSONObject(if (came) "came" else "lost") ?: return emptyMap()
+        val from = Clock.now().minus(java.time.Duration.ofDays(30)).toEpochMilli()
+        val all = o.keys().asSequence().associateWith(o::getLong).filterValues { it >= from }
+        return if (came) all else all - doses(came = true).keys
+    }
+
+    fun remember(came: Boolean, doses: List<DoseId>, at: Instant) {
+        val all = doses(came).toMutableMap()
+        doses.forEach { all.putIfAbsent("${it.medicine} ${it.date} ${it.slot.name}", at.toEpochMilli()) }
+        update { put(if (came) "came" else "lost", JSONObject(all as Map<*, *>)) }
     }
 
     companion object {

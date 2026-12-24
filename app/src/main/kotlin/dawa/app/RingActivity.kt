@@ -39,6 +39,9 @@ class RingActivity : Activity() {
     private var current: DoseId? = null
     private var trial = false
 
+    /** True while the plain "Taken" button is on the screen. */
+    private var asking = false
+
     /** A dose opened by hand from the day page: shown without ringing. */
     private var chosen: DoseId? = null
 
@@ -59,6 +62,38 @@ class RingActivity : Activity() {
         w = words(this)
         read(intent)
         next()
+    }
+
+    /**
+     * A page left lying on the shelf grows old where it is. Asked again whenever it comes back to the
+     * screen, and while it shows: a dose that has become late must not keep its plain green button.
+     */
+    private val lookAgain = object : Runnable {
+        override fun run() {
+            val dose = current ?: return
+            if (!asking) return
+            val medicine = store.plan().medicine(dose.medicine) ?: return finish()
+            val schedule = schedule(store)
+            when {
+                schedule.state(dose, Clock.now()) == State.TAKEN -> return finish()
+                schedule.isLate(dose, Clock.now()) -> {
+                    late(dose, medicine)
+                    shownAt = SystemClock.elapsedRealtime()
+                }
+                else -> handler.postDelayed(this, LOOK_MS)
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        handler.removeCallbacks(lookAgain)
+        lookAgain.run()
+    }
+
+    override fun onStop() {
+        handler.removeCallbacks(lookAgain)
+        super.onStop()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -85,6 +120,7 @@ class RingActivity : Activity() {
     /** The next medicine to answer. Several come one after the other: there is no "all taken". */
     private fun next() {
         handler.removeCallbacksAndMessages(null)
+        asking = false
         val plan = store.plan()
         val schedule = schedule(store)
         val now = Clock.now()
@@ -105,7 +141,7 @@ class RingActivity : Activity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         handler.postDelayed({ window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }, 120_000)
         if (chosen == null) RingService.start(this, trial, medicine.id)
-        if (!trial && schedule.state(dose, now) == State.LATE) late(dose, medicine) else ringing(dose, medicine)
+        if (!trial && schedule.isLate(dose, now)) late(dose, medicine) else ringing(dose, medicine)
         shownAt = SystemClock.elapsedRealtime()
     }
 
@@ -148,6 +184,10 @@ class RingActivity : Activity() {
     ).apply { gravity = Gravity.CENTER }
 
     private fun ringing(dose: DoseId, medicine: Medicine) {
+        // From here the plain green button is on the screen, until it is answered or grows late.
+        asking = !trial
+        handler.removeCallbacks(lookAgain)
+        if (asking) handler.postDelayed(lookAgain, LOOK_MS)
         val fill = Look.sky(dose.slot)
         val ink = Look.on(dose.slot)
         val page = page(fill)
@@ -184,6 +224,7 @@ class RingActivity : Activity() {
 
     /** More than halfway to the next dose. The app gives no opinion: ask someone. */
     private fun late(dose: DoseId, medicine: Medicine) {
+        asking = false
         RingService.stop(this)
         val family = store.family()
         val ink = Look.on(dose.slot)
@@ -206,6 +247,7 @@ class RingActivity : Activity() {
     private fun taken(dose: DoseId) {
         if (tooSoon() || current != dose) return
         current = null
+        asking = false
         RingService.stop(this)
         val medicine = store.plan().medicine(dose.medicine) ?: return finish()
         if (trial) {
@@ -222,6 +264,7 @@ class RingActivity : Activity() {
     private fun later(dose: DoseId) {
         if (tooSoon() || current != dose) return
         current = null
+        asking = false
         RingService.stop(this)
         val now = Clock.now()
         val again = if (trial) {
@@ -321,6 +364,7 @@ class RingActivity : Activity() {
 
     companion object {
         const val GUARD_MS = 700L
+        const val LOOK_MS = 30_000L
         const val UNDO_MS = 10_000L
         const val NEXT_MS = 4_000L
         const val LATER_MS = 6_000L

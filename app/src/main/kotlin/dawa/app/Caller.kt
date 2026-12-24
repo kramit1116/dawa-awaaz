@@ -27,10 +27,14 @@ import kotlin.concurrent.thread
  * The minute of ringing for one medicine: tumbler, voice, quiet, voice, at alarm volume. Throws if the
  * sound cannot be set up, so that the caller can fall back to the system's own ring.
  */
-class Caller(private val context: Context, private val store: Store, medicine: String?) {
+class Caller(private val context: Context, private val store: Store, medicine: String?, once: Boolean = false) {
     private val ring = tumbler()
     val voice: Clip? = medicine?.let { store.voice(it) }?.takeIf { it.exists() }?.let { readWav(it.readBytes()) }?.resample(ring.rate)
-    val beats: List<Beat> = call(ring.seconds, voice?.seconds ?: 0.0)
+    /** The whole minute, or only up to the first time the voice speaks: enough to hear how it sounds. */
+    val beats: List<Beat> = call(ring.seconds, voice?.seconds ?: 0.0).let { all ->
+        val first = all.indexOfFirst { it.part == Part.VOICE }
+        if (once) all.take(if (first < 0) 1 else first + 1) else all
+    }
 
     private val audio = context.getSystemService(AudioManager::class.java)
     @Volatile private var track: AudioTrack? = null
@@ -68,9 +72,14 @@ class Caller(private val context: Context, private val store: Store, medicine: S
         track = t
         // An alarm volume somebody turned to nothing would make this silent. Set it, and put it back after.
         runCatching {
-            volumeBefore = audio.getStreamVolume(AudioManager.STREAM_ALARM)
-            val wanted = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM) * store.family().volume / 100
-            audio.setStreamVolume(AudioManager.STREAM_ALARM, maxOf(1, wanted), 0)
+            // Written down first: if the app dies in this minute, the next one to wake puts it back. A
+            // number still written down is the owner's own, from a minute that never ended.
+            val status = store.status
+            volumeBefore = if (status.has("volumeBefore")) status.getInt("volumeBefore") else audio.getStreamVolume(AudioManager.STREAM_ALARM)
+            val wanted = maxOf(1, audio.getStreamMaxVolume(AudioManager.STREAM_ALARM) * store.family().volume / 100)
+            store.update { put("volumeBefore", volumeBefore); put("volumeSet", wanted) }
+            ringing.add(this)
+            audio.setStreamVolume(AudioManager.STREAM_ALARM, wanted, 0)
         }
         wake = context.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "dawa:ring").apply { acquire(90_000) }
         stir()
@@ -132,7 +141,33 @@ class Caller(private val context: Context, private val store: Store, medicine: S
         runCatching { speech?.run { stop(); shutdown() } }
         // Stops the sound at once, and lets a waiting write return.
         runCatching { track?.run { pause(); flush() } }
-        runCatching { volumeBefore?.let { audio.setStreamVolume(AudioManager.STREAM_ALARM, it, 0) } }
+        runCatching {
+            volumeBefore?.let {
+                ringing.remove(this)
+                audio.setStreamVolume(AudioManager.STREAM_ALARM, it, 0)
+                if (ringing.isEmpty()) store.update { remove("volumeBefore"); remove("volumeSet") }
+            }
+        }
         runCatching { wake?.takeIf { it.isHeld }?.release() }
+    }
+
+    companion object {
+        /** Those of us who have the alarm volume turned up at this moment. Empty in a new process. */
+        private val ringing = java.util.Collections.synchronizedSet(mutableSetOf<Caller>())
+
+        /** The app died while ringing: give the phone its own alarm volume back, unless somebody has changed it since. */
+        fun restoreVolume(context: Context) {
+            if (ringing.isNotEmpty()) return
+            val store = Store(context)
+            val status = store.status
+            if (!status.has("volumeBefore")) return
+            runCatching {
+                val audio = context.getSystemService(AudioManager::class.java)
+                if (audio.getStreamVolume(AudioManager.STREAM_ALARM) == status.optInt("volumeSet")) {
+                    audio.setStreamVolume(AudioManager.STREAM_ALARM, status.getInt("volumeBefore"), 0)
+                }
+            }
+            store.update { remove("volumeBefore"); remove("volumeSet") }
+        }
     }
 }

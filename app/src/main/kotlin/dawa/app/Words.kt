@@ -14,6 +14,7 @@ class Words(val hi: Boolean) {
 
     // ---- Dadi's side ----
     val taken get() = p("ले ली", "Taken")
+    val pressHere get() = p("यहाँ दबाइए", "Press here")
     val later get() = p("थोड़ी देर बाद", "In a little while")
     val mistake get() = p("ग़लती से दब गया", "Pressed by mistake")
     val mistakeAsk get() = p("क्या यह ग़लती से दब गया था?", "Was that pressed by mistake?")
@@ -29,7 +30,7 @@ class Words(val hi: Boolean) {
     fun slotTaken(slot: Slot) = p("${slot(slot)} वाली ले ली।", "${slot(slot)} medicine taken.")
     val nothingToday get() = p("आज कुछ नहीं", "Nothing today")
     val today get() = p("आज की दवा", "Today's medicines")
-    val phoneWasOff get() = p("फ़ोन बंद था", "The phone was off")
+    val phoneWasOff get() = p("घंटी नहीं आई: फ़ोन बंद था, या उसने ऐप रोक दिया था", "No ring: the phone was off, or it had stopped this app")
     val family get() = p("परिवार", "Family")
     fun daysLeft(days: Long) = when {
         days <= 0 -> p("दवा ख़त्म हो गई है", "No pills left")
@@ -145,6 +146,9 @@ class Words(val hi: Boolean) {
     val record get() = p("रिकॉर्ड करें", "Record")
     val stopRecording get() = p("रोकें", "Stop")
     val listen get() = p("सुनें, जैसी घंटी में लगेगी", "Hear it as it will ring")
+    val removeVoice get() = p("यह आवाज़ हटाएँ", "Remove this voice")
+    val bringVoiceBack get() = p("हटाई हुई आवाज़ वापस लाएँ", "Bring the voice back")
+    val timeOrder get() = p("सुबह, दोपहर, शाम, रात: समय इसी क्रम में रखें। रात 4 बजे से पहले तक हो सकती है।", "Keep the order morning, afternoon, evening, night. Night may run up to 4 am.")
     val tooQuiet get() = p("आवाज़ बहुत धीमी है। फ़ोन पास रखकर फिर बोलिए।", "Too quiet. Hold the phone closer and say it again.")
     val tooShort get() = p("बहुत छोटा रह गया। फिर बोलिए।", "Too short. Say it again.")
     val voiceSaved get() = p("आवाज़ ठीक है।", "The voice is good.")
@@ -170,6 +174,10 @@ class Words(val hi: Boolean) {
     val hBattery get() = p("बैटरी बचाने से रोक नहीं", "Not held back by battery saving")
     val hSound get() = p("अपनी आवाज़ में घंटी बज पाती है", "The ring with the family’s voice can play")
     val hWatch get() = p("कोई घंटी छूटी नहीं", "No ring has been missed")
+    fun missedRings(lost: Int, all: Int, last: LocalDate) = p(
+        "पिछले 30 दिन में $all में से $lost खुराक पर घंटी नहीं आई। आख़िरी: ${date(last)}। फ़ोन बंद था, या उसने ऐप रोक दिया था।",
+        "In the last 30 days no ring came for $lost of $all doses, the last on ${date(last)}. The phone was off, or it stopped this app.",
+    )
     val ok get() = p("ठीक है", "Fine")
     val notOk get() = p("ठीक करें", "Needs fixing")
     val fix get() = p("सेटिंग खोलें", "Open settings")
@@ -194,7 +202,7 @@ class Words(val hi: Boolean) {
     val nextMonth get() = p("अगला महीना", "Next month")
     val legendTaken get() = p("ले ली", "Marked taken")
     val legendNoAnswer get() = p("जवाब नहीं", "No answer")
-    val legendOff get() = p("फ़ोन बंद था", "Phone was off")
+    val legendOff get() = p("घंटी नहीं आई: फ़ोन बंद या ऐप रुका था", "No ring: phone off, or app stopped")
     val legendNot get() = p("दवा का दिन नहीं", "Not due")
     val honest get() = p("यह पन्ना बताता है कि फ़ोन पर क्या दबाया गया, यह नहीं कि क्या निगला गया।", "This shows what was pressed on the phone, not what was swallowed.")
     val backup get() = p("साथ ले जाएँ (बैकअप)", "Take it with you (backup)")

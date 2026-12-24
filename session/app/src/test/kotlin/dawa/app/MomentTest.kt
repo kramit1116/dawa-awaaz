@@ -138,6 +138,58 @@ class MomentTest {
         assertNull("alarms are fine, so no red strip", day.view(MainActivity.ID_BROKEN))
     }
 
+    @Test fun aPageLeftLyingOnTheShelfGrowsLate() {
+        Now.set("08:00")
+        Alarms.wake(app, Now.at)
+        val controller = Robolectric.buildActivity(RingActivity::class.java).setup()
+        val screen = controller.get()
+        assertNotNull(screen.view(RingActivity.ID_LATER))
+        controller.pause().stop()
+        Now.set("20:30")
+        controller.restart().start().resume()
+        assertNull("no \"in a little while\" for a dose of this morning", screen.view(RingActivity.ID_LATER))
+        assertTrue(screen.words().toString(), screen.words().any { it.startsWith("देर हो गई है") })
+        screen.view(RingActivity.ID_TAKEN)!!.performClick()
+        assertNull("a hand reaching for the phone is not a press", Store(app).journal().taken(DoseId("pink", LocalDate.parse("2027-01-05"), Slot.MORNING)))
+    }
+
+    @Test fun aPageThatStaysLitGrowsLateToo() {
+        Now.set("08:00")
+        Alarms.wake(app, Now.at)
+        val screen = ringScreen()
+        assertNotNull(screen.view(RingActivity.ID_LATER))
+        Now.set("14:30")
+        Now.pass(RingActivity.LOOK_MS + 100)
+        assertNull(screen.view(RingActivity.ID_LATER))
+        assertTrue(screen.words().toString(), screen.words().any { it.startsWith("देर हो गई है") })
+    }
+
+    @Test fun aDoseFromWhenThePhoneWasOffIsStillLate() {
+        Store(app).add(dawa.core.Event.Off(instant("2027-01-05", "06:00"), instant("2027-01-05", "20:00")))
+        Now.set("20:00")
+        val screen = Robolectric.buildActivity(
+            RingActivity::class.java,
+            Intent(app, RingActivity::class.java).putExtra(RingActivity.EXTRA_MEDICINE, "pink").putExtra(RingActivity.EXTRA_DATE, "2027-01-05").putExtra(RingActivity.EXTRA_SLOT, "MORNING"),
+        ).setup().get()
+        assertTrue(screen.words().toString(), screen.words().any { it.startsWith("देर हो गई है") })
+    }
+
+    @Test fun openingTheAppWhileItRingsShowsTheGreenButton() {
+        Alarms.wake(app)
+        alarmFires()
+        shadowOf(app).clearNextStartedActivities()
+        Robolectric.buildActivity(MainActivity::class.java).setup()
+        assertEquals(RingActivity::class.java.name, shadowOf(app).nextStartedActivity?.component?.className)
+    }
+
+    @Test fun theNoteInTheHandCarriesThePictureAndTheFamilysWords() {
+        Alarms.wake(app)
+        alarmFires()
+        val note = RingService.notification(app, RingService.QUIET, trial = false, ongoing = true)
+        assertEquals("सफ़ेद वाली", note.extras.getString(android.app.Notification.EXTRA_TITLE))
+        assertNotNull(note.getLargeIcon())
+    }
+
     @Test fun lateMeansAskSomeoneFirst() {
         Alarms.wake(app)
         Now.set("10:00", "2027-01-06")

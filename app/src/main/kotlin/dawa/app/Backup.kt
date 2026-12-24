@@ -9,7 +9,7 @@ import java.util.zip.ZipOutputStream
 
 /** Everything, as one ordinary zip file, and back again on a new phone. */
 object Backup {
-    private val MEDIA = Regex("media/(family|[a-z0-9]{1,24})\\.(jpg|wav)")
+    private val MEDIA = Regex("media/(family|[a-z0-9]{1,24})\\.(jpg|wav|away\\.wav)")
     private const val MARK = "dawa-awaaz.txt"
     private const val MAX_FILE = 30L * 1024 * 1024
     private const val MAX_ALL = 300L * 1024 * 1024

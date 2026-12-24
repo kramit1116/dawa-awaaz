@@ -6,11 +6,13 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.provider.Settings
 import android.os.SystemClock
 import dawa.core.Event
 import dawa.core.Ring
 import dawa.core.missed
 import dawa.core.momentOf
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalTime
 
@@ -20,6 +22,9 @@ import java.time.LocalTime
  */
 object Alarms {
     const val RINGS = 8
+
+    /** Far more than are set as alarms, so that after days of silence the watchman still knows what did not come. */
+    private const val REMEMBERED = 200
     private const val CHECK = 100
     private const val TRIAL = 101
 
@@ -58,9 +63,14 @@ object Alarms {
         val now = Clock.now()
         val zone = Clock.zone()
 
+        Caller.restoreVolume(context)
+        // A clock moved forward jumps over rings that never had their time.
+        val heardUntil = now.minus(clockJump(context, store, now))
+
         val due = schedule(store).dueNow(now)
         due.forEach { store.add(Event.Rang(it, now)) }
         if (due.isNotEmpty()) {
+            store.remember(came = true, due, now)
             store.update {
                 put("lastRingAt", now.toEpochMilli())
                 put("lastRingLate", if (alarmAt == null) 0 else maxOf(0, (now.toEpochMilli() - alarmAt.toEpochMilli()) / 1000))
@@ -68,8 +78,11 @@ object Alarms {
         }
 
         val journal = store.journal()
-        val lost = missed(store.planned(), journal, now)
-        if (lost.isNotEmpty()) store.update { put("missedAt", lost.first().at.toEpochMilli()) }
+        val lost = missed(store.planned(), journal, heardUntil)
+        if (lost.isNotEmpty()) {
+            lost.forEach { store.remember(came = false, it.doses, it.at) }
+            store.update { put("missedAt", lost.last().at.toEpochMilli()) }
+        }
         // A ring that came on time clears an old complaint.
         else if (due.isNotEmpty() && alarmAt != null) store.update { remove("missedAt") }
 
@@ -79,17 +92,35 @@ object Alarms {
             if (allowed(context)) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, check.toEpochMilli(), intent(context, CHECK, ACTION_CHECK, null))
             else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, check.toEpochMilli(), intent(context, CHECK, ACTION_CHECK, null))
         }
-        store.update { put("alive", now.toEpochMilli()) }
+        store.update {
+            put("alive", now.toEpochMilli())
+            put("aliveUptime", SystemClock.elapsedRealtime())
+            put("aliveBoot", bootCount(context))
+        }
 
         if (due.isNotEmpty()) RingService.start(context)
+    }
+
+    private fun bootCount(context: Context) = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0)
+
+    /**
+     * How far the clock has been moved forward since the last sign of life: what the wall clock says
+     * has passed, less what really passed. Zero after a restart, where nothing can be compared.
+     */
+    private fun clockJump(context: Context, store: Store, now: Instant): Duration {
+        val status = store.status
+        if (!status.has("aliveUptime") || status.optInt("aliveBoot") != bootCount(context)) return Duration.ZERO
+        val real = SystemClock.elapsedRealtime() - status.getLong("aliveUptime")
+        val wall = now.toEpochMilli() - status.getLong("alive")
+        return Duration.ofMillis(maxOf(0, wall - real))
     }
 
     /** Each ring is set on its own, so one lost alarm loses only itself. */
     private fun replan(context: Context, store: Store, now: Instant) {
         val am = manager(context)
-        val rings: List<Ring> = schedule(store).nextRings(now, RINGS)
+        val rings: List<Ring> = schedule(store).nextRings(now, REMEMBERED)
         for (code in 0 until RINGS) am.cancel(intent(context, code, ACTION_RING, null))
-        rings.forEachIndexed { code, ring -> set(context, code, ACTION_RING, ring.at) }
+        rings.take(RINGS).forEachIndexed { code, ring -> set(context, code, ACTION_RING, ring.at) }
         store.savePlanned(rings)
     }
 
@@ -99,7 +130,10 @@ object Alarms {
         Store(context).update { put("trialArmed", true) }
     }
 
-    /** After a restart: write down that the phone could not have rung, then carry on. */
+    /** Heard only by a running app: the phone is going down, so what it misses from now it could not have rung. */
+    fun shuttingDown(context: Context) = Store(context).update { put("shutdown", Clock.now().toEpochMilli()) }
+
+    /** After a restart: write down the stretch in which nothing ran, then carry on. */
     fun booted(context: Context) {
         val store = Store(context)
         val now = Clock.now()
@@ -107,8 +141,11 @@ object Alarms {
         val status = store.status
         if (status.has("alive")) {
             val alive = Instant.ofEpochMilli(status.getLong("alive"))
-            val off = if (status.has("shutdown")) Instant.ofEpochMilli(status.getLong("shutdown")).coerceAtLeast(alive) else alive
-            if (off.isBefore(boot)) store.add(Event.Off(off, boot))
+            val down = if (status.has("shutdown")) Instant.ofEpochMilli(status.getLong("shutdown")).coerceAtLeast(alive) else null
+            // Up to the shutdown, or to the restart if none was heard, nobody knows why nothing ran.
+            val unknown = down ?: boot
+            if (alive.isBefore(unknown)) store.add(Event.Off(alive, unknown))
+            if (down != null && down.isBefore(boot)) store.add(Event.Off(down, boot, sure = true))
         }
         store.update {
             remove("shutdown")
@@ -136,18 +173,13 @@ class AlarmReceiver : BroadcastReceiver() {
 class SystemReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
-            Intent.ACTION_SHUTDOWN, "android.intent.action.QUICKBOOT_POWEROFF" -> Store(context).update { put("shutdown", Clock.now().toEpochMilli()) }
             Intent.ACTION_LOCKED_BOOT_COMPLETED -> Alarms.booted(context)
             Intent.ACTION_BOOT_COMPLETED -> {
                 // Unlocking brings a second message about the same restart.
                 val boot = Clock.now().toEpochMilli() - SystemClock.elapsedRealtime()
                 if (kotlin.math.abs(Store(context).status.optLong("bootedAt") - boot) > 60_000) Alarms.booted(context) else Alarms.wake(context)
             }
-            // Somebody moved the clock: rings planned by the old clock are not "missed".
-            Intent.ACTION_TIME_CHANGED -> {
-                Store(context).savePlanned(emptyList())
-                Alarms.wake(context)
-            }
+            Intent.ACTION_TIME_CHANGED,
             Intent.ACTION_MY_PACKAGE_REPLACED,
             Intent.ACTION_TIMEZONE_CHANGED,
             AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED,

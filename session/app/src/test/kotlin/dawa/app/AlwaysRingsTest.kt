@@ -62,14 +62,80 @@ class AlwaysRingsTest {
         assertEquals(at("08:00"), ringTimes().first())
     }
 
-    @Test fun aFlatBatteryIsNotCalledAFailureAndTheOldDoseIsNotChased() {
-        Alarms.wake(app)
+    /** A restart, with the phone's count of uptime beginning again. */
+    private fun restart(time: String, date: String = "2027-01-05") {
         clearAlarms()
-        // Dead from six in the morning until two in the afternoon: the phone has been up a moment.
-        Now.set("14:00")
+        Now.wall(time, date)
+        android.provider.Settings.Global.putInt(app.contentResolver, android.provider.Settings.Global.BOOT_COUNT, ++boots)
         send(Intent.ACTION_LOCKED_BOOT_COMPLETED)
+    }
+
+    private var boots = 0
+
+    @Test fun aPhoneThatSaidItWasShuttingDownIsNotBlamedAndTheOldDoseIsNotChased() {
+        Alarms.wake(app)
+        Now.set("06:30")
+        Alarms.shuttingDown(app)
+        // Off until two in the afternoon.
+        restart("14:00")
         assertEquals(at("21:00"), ringTimes().first())
         assertFalse(Store(app).status.has("missedAt"))
+        assertTrue(Store(app).doses(came = false).isEmpty())
+    }
+
+    @Test fun aRestartDoesNotWipeOutThatRingsWereMissed() {
+        Alarms.wake(app)
+        // No code of ours runs for three days, then somebody worried restarts the phone.
+        restart("10:00", "2027-01-08")
+        assertTrue(Store(app).status.has("missedAt"))
+        assertTrue(Health.broken(app))
+        assertEquals("every dose of the three days, not only the first day's alarms", 10, Store(app).doses(came = false).size)
+        val rows = dawa.core.month(Store(app).plan(), Store(app).journal(), java.time.YearMonth.of(2027, 1), Now.at, ZONE)
+        assertTrue("the month page says no ring came", rows.first().marks[5] == dawa.core.Mark.PHONE_OFF)
+        assertTrue(Words(false).legendOff.contains("app stopped"))
+    }
+
+    @Test fun aClockTheNetworkSetsRightForgivesOnlyWhatItJumpedOver() {
+        Alarms.wake(app)
+        // The eight o'clock rings never came. At half past nine the network corrects the clock by a minute.
+        Now.set("09:30")
+        Now.wall("09:31")
+        send(Intent.ACTION_TIME_CHANGED)
+        assertTrue(Store(app).status.has("missedAt"))
+    }
+
+    @Test fun aClockMovedOverARingIsNotAMissedRing() {
+        Alarms.wake(app)
+        Now.set("07:50")
+        Alarms.wake(app)
+        // Somebody moves the clock from ten to eight to noon: eight o'clock never had its time.
+        Now.wall("12:00")
+        send(Intent.ACTION_TIME_CHANGED)
+        assertFalse(Store(app).status.has("missedAt"))
+    }
+
+    @Test fun theOverdueAlarmOfAClockMovedForwardDoesNotCryWolf() {
+        Alarms.wake(app)
+        Now.wall("12:00")
+        // Android fires what is now overdue at once, before it says that the time changed.
+        AlarmReceiver().onReceive(app, Intent(Alarms.ACTION_RING).putExtra(Alarms.EXTRA_AT, at("08:00")))
+        send(Intent.ACTION_TIME_CHANGED)
+        assertFalse(Store(app).status.has("missedAt"))
+    }
+
+    @Test fun oneGoodRingDoesNotWipeTheFamilysCount() {
+        Alarms.wake(app)
+        Now.set("09:30")
+        Alarms.wake(app)
+        Now.set("21:00")
+        Alarms.wake(app, Now.at)
+        assertFalse("the strip on her page is gone", Health.broken(app))
+        val line = Health.checks(app).first { it.name.contains("30") }
+        assertFalse(line.ok)
+        assertEquals(1, Store(app).doses(came = false).size)
+        assertEquals("the two night medicines", 2, Store(app).doses(came = true).size)
+        Now.set("21:00", "2027-02-10")
+        assertTrue("forgotten after thirty days", Store(app).doses(came = false).values.none { it < at("09:00") })
     }
 
     @Test fun aRingThatNeverCameIsSaidToBothSides() {
@@ -95,10 +161,10 @@ class AlwaysRingsTest {
         Now.set("21:00")
         Alarms.wake(app, Now.at)
         Store(app).add(dawa.core.Event.Taken(night, Now.at, 4))
-        Now.set("22:00", "2027-01-08")
+        Now.wall("22:00", "2027-01-08")
         send(Intent.ACTION_TIME_CHANGED)
         assertFalse(Store(app).status.has("missedAt"))
-        Now.set("20:59")
+        Now.wall("20:59")
         send(Intent.ACTION_TIME_CHANGED)
         assertEquals(State.TAKEN, schedule(Store(app)).state(night, Now.at))
         assertTrue(ringTimes().all { it > Now.at.toEpochMilli() })

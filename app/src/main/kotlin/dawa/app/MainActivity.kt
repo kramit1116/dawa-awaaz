@@ -42,6 +42,8 @@ class MainActivity : Activity() {
         // Opening the app is one of the moments at which rings are checked and planned.
         Alarms.wake(this)
         draw()
+        // Someone who cannot read hears the voice and opens the app: the green button must be there.
+        if (schedule(Store(this)).ringing(Clock.now()).isNotEmpty()) startActivity(Intent(this, RingActivity::class.java))
     }
 
     override fun onDestroy() {

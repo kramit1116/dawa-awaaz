@@ -1,14 +1,14 @@
 {
   "what": "made-up lives run through the scheduling core (core/src/test/kotlin/dawa/core/LivesTest.kt), seeds 1 to 10000",
   "lives": 10000,
-  "wakes": 227283,
-  "rings": 160972,
-  "dosesCheckedForNotBeingLost": 86291,
-  "takenPresses": 80599,
-  "powerCuts": 18001,
-  "clockAndZoneChanges": 18160,
+  "wakes": 227439,
+  "rings": 161078,
+  "dosesCheckedForNotBeingLost": 86269,
+  "takenPresses": 80570,
+  "powerCuts": 18051,
+  "clockAndZoneChanges": 18217,
   "stockDatesCompared": 13282,
   "ringsAfterTaken": 0,
   "dosesLost": 0,
-  "seconds": 34.7
+  "seconds": 21.0
 }

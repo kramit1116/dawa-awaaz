@@ -230,11 +230,13 @@ class FamilyActivity : Gated() {
 
     private var typed: (() -> Unit)? = null
 
-    private fun step(name: String) {
+    private fun step(name: String, keepSound: Boolean = false) {
         page = name
         typed = null
-        listening?.stop()
-        listening = null
+        if (!keepSound) {
+            listening?.stop()
+            listening = null
+        }
         val d = draft
         val view = when (name) {
             "photo" -> page(w.photoTitle).apply {
@@ -319,6 +321,8 @@ class FamilyActivity : Gated() {
             }.apply { id = ID_NEXT }.lay(params(top = dp(24))),
         )
         view.addView(plain(w.back) { typed?.invoke(); goBack() }.lay(params(top = dp(10))))
+        // Two touches from the first page: the medicine, then this.
+        if (name == "photo") d.old?.let { old -> voiceSwitch(old.id, name)?.let { view.addView(it.lay(params(top = dp(32)))) } }
         d.old?.let { old -> view.addView(plain(w.remove) { confirm(w.remove + ": " + old.words) { remove(old) } }.lay(params(top = dp(32)))) }
         show(view)
     }
@@ -331,12 +335,52 @@ class FamilyActivity : Gated() {
                 .apply { id = ID_RECORD }.lay(params(top = dp(18))),
         )
         if (draftVoice.exists() && !recording) {
-            addView(plain(w.listen) {
-                listening?.stop()
-                listening = runCatching { Caller(this@FamilyActivity, store, DRAFT).also { c -> c.start { runOnUiThread { c.stop() } } } }.getOrNull()
-            }.lay(params(top = dp(10))))
+            val playing = listening != null
+            addView(plain(if (playing) w.stopRecording else w.listen) { if (playing) step("voice") else listen() }.apply { id = ID_LISTEN }.lay(params(top = dp(10))))
         } else if (!recording) {
             addView(say(w.noVoice).lay(params(top = dp(14))))
+        }
+        if (!recording) voiceSwitch(draft.old?.id, "voice")?.let { addView(it.lay(params(top = dp(24)))) }
+    }
+
+    /** Once through, as the start of a ring sounds. */
+    private fun listen() {
+        val c = runCatching { Caller(this, store, DRAFT, once = true) }.getOrNull() ?: return
+        listening?.stop()
+        listening = c
+        runCatching {
+            c.start {
+                runOnUiThread {
+                    c.stop()
+                    if (listening === c) {
+                        listening = null
+                        if (page == "voice") step("voice")
+                    }
+                }
+            }
+        }.onFailure { c.stop(); listening = null }
+        step("voice", keepSound = true)
+    }
+
+    /**
+     * Stops using a voice, or takes it up again. A saved recording is only put away, never destroyed:
+     * it may be all there is left of somebody.
+     */
+    private fun voiceSwitch(medicine: String?, onPage: String): View? {
+        val away = medicine?.let { store.awayVoice(it) }
+        val inUse = draftVoice.exists() || medicine?.let { store.voice(it).exists() } == true
+        return when {
+            inUse -> plain(w.removeVoice) {
+                if (medicine != null && store.voice(medicine).exists()) store.voice(medicine).renameTo(store.awayVoice(medicine))
+                draftVoice.delete()
+                step(onPage)
+            }.apply { id = ID_VOICE_AWAY }
+            away?.exists() == true -> plain(w.bringVoiceBack) {
+                away.renameTo(store.voice(medicine))
+                store.voice(medicine).copyTo(draftVoice, overwrite = true)
+                step(onPage)
+            }.apply { id = ID_VOICE_BACK }
+            else -> null
         }
     }
 
@@ -372,11 +416,18 @@ class FamilyActivity : Gated() {
     private fun pickTime(slot: Slot) {
         val now = store.plan().time(slot)
         TimePickerDialog(this, { _, h, m ->
-            val plan = store.plan()
-            store.save(plan.copy(times = plan.times + (slot to LocalTime.of(h, m))))
-            Alarms.wake(this)
-            step("when")
+            setTime(slot, LocalTime.of(h, m))
         }, now.hour, now.minute, false).show()
+    }
+
+    /** Keeps the four times in the order their names promise. */
+    fun setTime(slot: Slot, time: LocalTime) {
+        val plan = store.plan()
+        val times = plan.times + (slot to time)
+        if (Plan.outOfOrder(times) != null) return toast(w.timeOrder)
+        store.save(plan.copy(times = times))
+        Alarms.wake(this)
+        step("when")
     }
 
     fun saveDraft() {
@@ -419,6 +470,7 @@ class FamilyActivity : Gated() {
         store.save(plan.copy(medicines = plan.medicines.filter { it.id != m.id }))
         store.photo(m.id).delete()
         store.voice(m.id).delete()
+        store.awayVoice(m.id).delete()
         // Its planned rings are no longer owed.
         store.savePlanned(emptyList())
         Alarms.wake(this)
@@ -656,5 +708,8 @@ class FamilyActivity : Gated() {
         const val ID_TRIAL = 4006
         const val ID_SLOT = 4100
         const val ID_MENU = 4200
+        const val ID_LISTEN = 4300
+        const val ID_VOICE_AWAY = 4301
+        const val ID_VOICE_BACK = 4302
     }
 }

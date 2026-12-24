@@ -35,7 +35,13 @@ object Health {
             Check(w.hBattery, power.isIgnoringBatteryOptimizations(context.packageName), false, Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)),
             // Set when our own sound would not start, and the phone rang with its plain ring instead.
             Check(w.hSound, !store.status.has("soundFailed"), true, null),
-            Check(w.hWatch, !store.status.has("missedAt"), true, null),
+            // The strip on the older person's page goes with the next ring that comes. The family's count stays.
+            store.doses(came = false).values.let { lost ->
+                val name = if (lost.isEmpty()) w.hWatch
+                else w.missedRings(lost.size, lost.size + store.doses(came = true).size, java.time.Instant.ofEpochMilli(lost.max()).atZone(Clock.zone()).toLocalDate())
+                val now = store.status.has("missedAt")
+                Check(name, lost.isEmpty() && !now, now, null)
+            },
         )
     }
 

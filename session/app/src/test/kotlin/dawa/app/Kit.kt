@@ -37,7 +37,15 @@ fun instant(date: String, time: String): Instant = LocalDate.parse(date).atTime(
 /** The test's own clock; Android's follows it. */
 object Now {
     var at: Instant = instant("2027-01-05", "07:00")
+    /** Time passing: the phone's own count of seconds goes forward with the clock on the wall. */
     fun set(time: String, date: String = "2027-01-05") {
+        val next = instant(date, time)
+        if (next.isAfter(at)) ShadowSystemClock.advanceBy(Duration.between(at, next))
+        wall(time, date)
+    }
+
+    /** Only the clock on the wall changes: somebody set it, or the phone was off. */
+    fun wall(time: String, date: String = "2027-01-05") {
         at = instant(date, time)
         Clock.now = { at }
         Clock.zone = { ZONE }
