@@ -1,0 +1,47 @@
+{
+  "what": "ci/alarms.py on a GitHub Actions emulator",
+  "android": "15",
+  "sdk": "35",
+  "alarmLinesAfterOpening": "29",
+  "rings": [
+    {
+      "scenario": "locked",
+      "soundStarted": true,
+      "secondsUntilSoundSeen": 1,
+      "secondsLateByTheAppsOwnClock": 0,
+      "pageOverLockScreen": true,
+      "secondsUntilPageSeen": 22,
+      "stoppedAfterPress": true
+    },
+    {
+      "scenario": "deep-doze",
+      "soundStarted": true,
+      "secondsUntilSoundSeen": 0,
+      "secondsLateByTheAppsOwnClock": 0,
+      "pageOverLockScreen": true,
+      "secondsUntilPageSeen": 21,
+      "stoppedAfterPress": true,
+      "deviceIdleState": "INACTIVE"
+    },
+    {
+      "scenario": "do-not-disturb",
+      "soundStarted": true,
+      "secondsUntilSoundSeen": 0,
+      "secondsLateByTheAppsOwnClock": 0,
+      "pageOverLockScreen": true,
+      "secondsUntilPageSeen": 19,
+      "stoppedAfterPress": true
+    },
+    {
+      "scenario": "restart-not-unlocked",
+      "soundStarted": true,
+      "secondsUntilSoundSeen": 2,
+      "secondsLateByTheAppsOwnClock": 0,
+      "pageOverLockScreen": true,
+      "secondsUntilPageSeen": 18,
+      "stoppedAfterPress": true,
+      "userState": "RUNNING_LOCKED"
+    }
+  ],
+  "run": "GitHub Actions run 51515030983, commit 2e5fb5a"
+}

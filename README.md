@@ -27,6 +27,7 @@ A release meant for keeping needs a signing key of your own.
 
 ## What it does
 
+- With no voice recorded, the tumbler rings and the phone reads the family's words aloud, if it has speech in that language.
 - Rings over the lock screen, repeats after 5, 15 and 30 minutes, and then rests. It is never called "missed", only "still to take".
 - Late (more than halfway to the next dose): asks to phone the family or the doctor first.
 - Counts pills and says, a few days early, that they will run out.
@@ -73,3 +74,4 @@ synthesised in code. Why it is this way: [docs/design.md](docs/design.md). Credi
 |---|---|---|
 | Made-up lives through the scheduling core (power cuts, moved clocks, time zones) | 10,000 lives: 0 rings after "taken", 0 doses lost | [results/core.json](results/core.json) |
 | The ring's sound | 99.9% of its energy between 500 and 2000 Hz; nobody has listened to it | [results/ring.json](results/ring.json) |
+| Rings on an Android 15 emulator, PIN-locked: ordinary, under Do Not Disturb, after a restart nobody unlocked | 3 of 3: sound, page over the lock, stopped by the press. A fourth run meant for deep Doze never entered Doze, so Doze is not measured | [results/alarms.json](results/alarms.json) |
