@@ -168,6 +168,7 @@ class Words(val hi: Boolean) {
     val hVolume get() = p("अलार्म की आवाज़", "Alarm volume")
     val hDnd get() = p("‘परेशान न करें’ में भी बजेगी", "Rings during Do Not Disturb")
     val hBattery get() = p("बैटरी बचाने से रोक नहीं", "Not held back by battery saving")
+    val hSound get() = p("अपनी आवाज़ में घंटी बज पाती है", "The ring with the family’s voice can play")
     val hWatch get() = p("कोई घंटी छूटी नहीं", "No ring has been missed")
     val ok get() = p("ठीक है", "Fine")
     val notOk get() = p("ठीक करें", "Needs fixing")

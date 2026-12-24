@@ -8,6 +8,7 @@ import android.media.AudioTrack
 import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.util.Log
 import dawa.core.Beat
 import dawa.core.Clip
 import dawa.core.Part
@@ -27,7 +28,7 @@ class Caller(private val context: Context, private val store: Store, medicine: S
     val beats: List<Beat> = call(ring.seconds, voice?.seconds ?: 0.0)
 
     private val audio = context.getSystemService(AudioManager::class.java)
-    private var track: AudioTrack? = null
+    @Volatile private var track: AudioTrack? = null
     private var volumeBefore: Int? = null
     private var wake: PowerManager.WakeLock? = null
 
@@ -44,7 +45,8 @@ class Caller(private val context: Context, private val store: Store, medicine: S
 
     fun start(done: () -> Unit) {
         val format = AudioFormat.Builder().setSampleRate(ring.rate).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build()
-        val size = maxOf(AudioTrack.getMinBufferSize(ring.rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT), ring.rate / 2)
+        // Half a second of 16-bit mono, in bytes. It must be whole samples: an odd number is refused.
+        val size = maxOf(AudioTrack.getMinBufferSize(ring.rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT), ring.rate / 2 * 2)
         val t = AudioTrack.Builder()
             .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
             .setAudioFormat(format).setBufferSizeInBytes(size).setTransferMode(AudioTrack.MODE_STREAM).build()
@@ -60,7 +62,7 @@ class Caller(private val context: Context, private val store: Store, medicine: S
         stir()
         t.play()
         thread(name = "dawa-call") {
-            runCatching {
+            val played = runCatching {
                 for (beat in beats) {
                     val s = samples(beat)
                     val pcm = ShortArray(s.size) { (s[it].coerceIn(-1f, 1f) * 32767).toInt().toShort() }
@@ -73,6 +75,9 @@ class Caller(private val context: Context, private val store: Store, medicine: S
                     if (stopped) break
                 }
             }
+            played.onFailure { if (!stopped) Log.w("dawa", "the ring broke off", it) }
+            // Only this thread writes to the track, so only this thread may let it go.
+            runCatching { t.release() }
             if (!stopped) done()
         }
     }
@@ -89,7 +94,8 @@ class Caller(private val context: Context, private val store: Store, medicine: S
         if (stopped) return
         stopped = true
         runCatching { context.getSystemService(Vibrator::class.java).cancel() }
-        runCatching { track?.run { pause(); flush(); release() } }
+        // Stops the sound at once, and lets a waiting write return.
+        runCatching { track?.run { pause(); flush() } }
         runCatching { volumeBefore?.let { audio.setStreamVolume(AudioManager.STREAM_ALARM, it, 0) } }
         runCatching { wake?.takeIf { it.isHeld }?.release() }
     }

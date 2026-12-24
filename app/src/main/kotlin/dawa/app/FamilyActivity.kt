@@ -477,7 +477,7 @@ class FamilyActivity : Gated() {
             val fix = check.fix
             if (!check.ok && fix != null) view.addView(plain(w.fix) { open(fix) }.lay(params(top = dp(6))))
         }
-        if (status.has("missedAt")) {
+        if (status.has("missedAt") || status.has("soundFailed")) {
             view.addView(plain(w.trialTitle) { store.update { remove("missedAt") }; trial() }.lay(params(top = dp(12))))
         }
         view.addView(say(w.ringLoudness, 22).lay(params(top = dp(24))))

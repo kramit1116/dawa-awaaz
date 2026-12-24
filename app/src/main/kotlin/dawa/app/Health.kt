@@ -33,6 +33,8 @@ object Health {
             // Alarms pass the usual Do Not Disturb. "Total silence" stops them too.
             Check(w.hDnd, notes.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_NONE, true, Intent("android.settings.ZEN_MODE_SETTINGS")),
             Check(w.hBattery, power.isIgnoringBatteryOptimizations(context.packageName), false, Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)),
+            // Set when our own sound would not start, and the phone rang with its plain ring instead.
+            Check(w.hSound, !store.status.has("soundFailed"), true, null),
             Check(w.hWatch, !store.status.has("missedAt"), true, null),
         )
     }

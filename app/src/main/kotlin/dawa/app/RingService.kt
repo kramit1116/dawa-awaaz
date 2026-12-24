@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.util.Log
 
 /**
  * The second of the three ways to be heard: a foreground service that owns the sound. The first is the
@@ -38,7 +39,10 @@ class RingService : Service() {
         val same = caller != null && medicine == sounding && intent?.getBooleanExtra(EXTRA_AGAIN, false) != true
         val playing = if (same) caller else {
             caller?.stop()
-            runCatching { Caller(this, store, medicine).also { it.start { handler.post(::fallQuiet) } } }.getOrNull()
+            runCatching { Caller(this, store, medicine).also { it.start { handler.post(::fallQuiet) } } }
+                .onFailure { Log.w("dawa", "our own ring could not start", it) }
+                .also { started -> store.update { if (started.isSuccess) remove("soundFailed") else put("soundFailed", true) } }
+                .getOrNull()
         }
         caller = playing
         sounding = medicine

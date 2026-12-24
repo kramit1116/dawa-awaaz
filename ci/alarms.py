@@ -63,8 +63,9 @@ def sounding():
 
 def button(label):
     """The middle of a button on the screen, from the accessibility tree."""
-    shell("uiautomator dump /sdcard/ui.xml")
-    xml = shell("cat /sdcard/ui.xml")
+    # Not /sdcard: it does not exist until the phone is unlocked, which is the case one ring tests.
+    shell("uiautomator dump /data/local/tmp/ui.xml")
+    xml = shell("cat /data/local/tmp/ui.xml; rm -f /data/local/tmp/ui.xml")
     found = re.search(rf'text="{label}"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml)
     if not found:
         return None
@@ -75,6 +76,14 @@ def button(label):
 def shot(name):
     SHOTS.mkdir(exist_ok=True)
     (SHOTS / f"{name}.png").write_bytes(adb("exec-out", "screencap", "-p", binary=True))
+
+
+def unlock():
+    """Type the PIN. Sleep, wake and swipe first, so that the keypad is what is on the screen."""
+    shell("input keyevent WAKEUP; wm dismiss-keyguard")
+    time.sleep(2)
+    shell("input text 1234; input keyevent ENTER")
+    time.sleep(8)
 
 
 def ring(name, at):
@@ -97,7 +106,7 @@ def ring(name, at):
         "scenario": name,
         "soundStarted": heard is not None,
         "secondsUntilSoundSeen": None if heard is None else max(0, int((heard - at).total_seconds())),
-        "secondsLateByTheAppsOwnClock": status().get("lastRingLate"),
+        "secondsLateByTheAppsOwnClock": None,
         "pageOverLockScreen": page is not None,
         "stoppedAfterPress": False,
     }
@@ -107,9 +116,14 @@ def ring(name, at):
         time.sleep(3)
         shot(name + "-taken")
         result["stoppedAfterPress"] = not sounding()
+    # The app's own records cannot be read by the shell while the phone is still locked from a restart.
+    if name.startswith("restart"):
+        unlock()
+    result["secondsLateByTheAppsOwnClock"] = status().get("lastRingLate")
     if heard is None or page is None:
         print(shell(f"dumpsys notification --noredact | grep -A8 'pkg={PKG}' | head -30"))
         print(shell(f"logcat -d --uid={uid()} | tail -60"))
+        print(shell("logcat -d -s dawa:* | tail -40"))
         print(shell("logcat -d | grep -E 'ForegroundService|AndroidRuntime|AudioTrack|BOOT_COMPLETED.*dawa' | tail -30"))
     print(json.dumps(result), flush=True)
     return result
