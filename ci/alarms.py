@@ -44,11 +44,21 @@ def status():
         return {}
 
 
+def uid():
+    found = re.search(rf"package:{PKG} uid:(\d+)", shell("cmd package list packages -U"))
+    if not found:
+        sys.exit("cannot find the app's uid")
+    return found.group(1)
+
+
+def players():
+    return [line.strip() for line in shell("dumpsys audio").splitlines() if "AudioPlaybackConfiguration" in line]
+
+
 def sounding():
     """Is an alarm-usage player of ours running?"""
-    uid = re.search(r"userId=(\d+)", shell(f"dumpsys package {PKG}"))
-    lines = shell("dumpsys audio").splitlines()
-    return any(uid and f"u/pid:{uid.group(1)}/" in line and "state:started" in line and "USAGE_ALARM" in line for line in lines)
+    mine = f"u/pid:{uid()}/"
+    return any(mine in line and "state:started" in line and "USAGE_ALARM" in line for line in players())
 
 
 def button(label):
@@ -79,6 +89,8 @@ def ring(name, at):
             break
         time.sleep(1)
     time.sleep(4)
+    if heard is None:
+        print("\n".join(players()[-12:]))
     shot(name)
     page = button("ले ली")
     result = {
@@ -95,9 +107,10 @@ def ring(name, at):
         time.sleep(3)
         shot(name + "-taken")
         result["stoppedAfterPress"] = not sounding()
-    else:
-        print(shell(f"dumpsys notification --noredact | grep -A20 'pkg={PKG}' | head -60"))
-        print(shell(f"logcat -d -t 300 | grep -iE '{PKG}|dawa|ForegroundService' | tail -80"))
+    if heard is None or page is None:
+        print(shell(f"dumpsys notification --noredact | grep -A8 'pkg={PKG}' | head -30"))
+        print(shell(f"logcat -d --uid={uid()} | tail -60"))
+        print(shell("logcat -d | grep -E 'ForegroundService|AndroidRuntime|AudioTrack|BOOT_COMPLETED.*dawa' | tail -30"))
     print(json.dumps(result), flush=True)
     return result
 
@@ -135,7 +148,9 @@ def main():
     shell("input keyevent HOME; input keyevent SLEEP")
     results.append(ring("locked", times["MORNING"]))
 
-    shell("input keyevent SLEEP; dumpsys battery unplug; dumpsys deviceidle force-idle")
+    shell("input keyevent SLEEP; dumpsys battery unplug")
+    time.sleep(3)
+    print(shell("dumpsys deviceidle enable all; dumpsys deviceidle force-idle deep"))
     idle = shell("dumpsys deviceidle get deep").strip()
     results.append({**ring("deep-doze", times["NOON"]), "deviceIdleState": idle})
     shell("dumpsys deviceidle unforce; dumpsys battery reset")

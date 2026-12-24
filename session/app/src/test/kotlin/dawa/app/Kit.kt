@@ -78,6 +78,10 @@ fun medicine(id: String, words: String, vararg slots: Slot, meal: Meal = Meal.WI
 
 /** A household as a family would leave it. */
 fun household(hindi: Boolean = true, vararg medicines: Medicine = arrayOf(medicine("white", if (hindi) "सफ़ेद वाली" else "the white one", Slot.NIGHT), medicine("pink", if (hindi) "गुलाबी वाली" else "the pink one", Slot.MORNING, Slot.NIGHT, meal = Meal.AFTER, quarters = 2))) {
+    // There are no packaged assets here, so the font is read from the source tree.
+    val font = File("../../app/src/main/assets/fonts/anek.ttf")
+    check(font.exists())
+    Look.fontBuilder = { android.graphics.Typeface.Builder(font) }
     val store = Store(app)
     store.save(Plan(medicines.toList(), Plan.DEFAULT_TIMES), Family(name = if (hindi) "रिंकू" else "Rinku", phone = "9800000000", hindi = hindi, trialDone = true))
     medicines.forEachIndexed { i, m ->

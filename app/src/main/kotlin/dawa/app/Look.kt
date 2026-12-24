@@ -41,9 +41,12 @@ object Look {
     private var heavy: Typeface? = null
     private var medium: Typeface? = null
 
+    /** Where the font comes from: the app's assets, or a file in the build that has no assets. */
+    var fontBuilder: (Context) -> Typeface.Builder = { Typeface.Builder(it.assets, "fonts/anek.ttf") }
+
     fun face(context: Context, bold: Boolean): Typeface {
         fun load(weight: Int) = runCatching {
-            Typeface.Builder(context.assets, "fonts/anek.ttf").setFontVariationSettings("'wght' $weight").build()
+            fontBuilder(context).setFontVariationSettings("'wght' $weight").build()
         }.getOrNull() ?: Typeface.create(Typeface.DEFAULT, if (weight >= 600) Typeface.BOLD else Typeface.NORMAL)
         return if (bold) heavy ?: load(700).also { heavy = it } else medium ?: load(500).also { medium = it }
     }
@@ -65,8 +68,6 @@ fun Context.text(value: CharSequence, sp: Int, color: Int = Look.WORDS, bold: Bo
         setTextSize(TypedValue.COMPLEX_UNIT_SP, sp.toFloat())
         setTextColor(color)
         typeface = Look.face(context, bold)
-        includeFontPadding = false
-        setLineSpacing(0f, 1.15f)
         if (centre) gravity = Gravity.CENTER_HORIZONTAL
     }
 
@@ -79,7 +80,6 @@ fun Context.button(label: String, sp: Int, fill: Int, color: Int, border: Int = 
         setTextColor(color)
         typeface = Look.face(context, true)
         stateListAnimator = null
-        includeFontPadding = false
         val shape = box(if (fill == 0) Color.TRANSPARENT else fill, dp(20).toFloat(), border, dp(3))
         background = RippleDrawable(ColorStateList.valueOf(0x44888888), shape, null)
         minimumHeight = dp(height)

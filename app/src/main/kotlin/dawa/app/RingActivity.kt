@@ -336,7 +336,20 @@ class RingActivity : Activity() {
     }
 }
 
-/** Words that may grow up to a height, and scroll beyond it. */
+/** Words up to a height: the letters get smaller to fit it, down to a readable size, and scroll after that. */
 class Capped(context: android.content.Context, private val max: Int) : android.widget.ScrollView(context) {
-    override fun onMeasure(w: Int, h: Int) = super.onMeasure(w, MeasureSpec.makeMeasureSpec(max, MeasureSpec.AT_MOST))
+    override fun onMeasure(w: Int, h: Int) {
+        val words = getChildAt(0) as? TextView
+        if (words != null) {
+            val smallest = 24 * resources.displayMetrics.density
+            val width = MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(w), MeasureSpec.EXACTLY)
+            val free = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
+            words.measure(width, free)
+            while (words.measuredHeight > max && words.textSize > smallest) {
+                words.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, words.textSize * 0.92f)
+                words.measure(width, free)
+            }
+        }
+        super.onMeasure(w, MeasureSpec.makeMeasureSpec(max, MeasureSpec.AT_MOST))
+    }
 }

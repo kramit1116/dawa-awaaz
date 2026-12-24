@@ -25,7 +25,6 @@
 
     <application
         android:allowBackup="false"
-        android:directBootAware="true"
         android:icon="@drawable/icon"
         android:label="@string/app_name"
         android:supportsRtl="true"
@@ -33,6 +32,7 @@
 
         <activity
             android:name="dawa.app.MainActivity"
+            android:directBootAware="true"
             android:exported="true"
             android:screenOrientation="portrait">
             <intent-filter>
@@ -42,6 +42,7 @@
         </activity>
         <activity
             android:name="dawa.app.RingActivity"
+            android:directBootAware="true"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:excludeFromRecents="true"
             android:exported="false"
@@ -65,14 +66,17 @@
 
         <service
             android:name="dawa.app.RingService"
+            android:directBootAware="true"
             android:exported="false"
             android:foregroundServiceType="systemExempted" />
 
         <receiver
             android:name="dawa.app.AlarmReceiver"
+            android:directBootAware="true"
             android:exported="false" />
         <receiver
             android:name="dawa.app.SystemReceiver"
+            android:directBootAware="true"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />

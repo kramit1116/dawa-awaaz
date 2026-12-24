@@ -21,33 +21,6 @@ dependencies {
 
 sourceSets.main { kotlin.srcDir(rootDir.resolve("../app/src/main/kotlin")) }
 
-// Robolectric reads the app's real manifest and assets. It has no compiled resources here, so the
-// two references to them are taken out.
-val robolectricConfig = tasks.register("robolectricConfig") {
-    val source = rootDir.resolve("../app/src/main/AndroidManifest.xml")
-    val assets = rootDir.resolve("../app/src/main/assets")
-    val out = layout.buildDirectory.dir("robolectric")
-    inputs.file(source)
-    outputs.dir(out)
-    doLast {
-        val dir = out.get().asFile
-        val manifest = dir.resolve("AndroidManifest.xml")
-        manifest.parentFile.mkdirs()
-        manifest.writeText(
-            source.readText()
-                .replace("<manifest ", "<manifest package=\"dawa.app\" ")
-                .replace("\${applicationId}", "dawa.app")
-                .replace(Regex("""\s+android:(icon|label)="@[^"]*""""), ""),
-        )
-        dir.resolve("com/android/tools").mkdirs()
-        dir.resolve("com/android/tools/test_config.properties").writeText(
-            "android_merged_manifest=${manifest.absolutePath}\nandroid_merged_assets=${assets.absolutePath}\nandroid_custom_package=dawa.app\n",
-        )
-    }
-}
-
-sourceSets.test { resources.srcDir(robolectricConfig) }
-
 tasks.test {
     maxHeapSize = "2g"
     jvmArgs("--add-opens=java.base/java.io=ALL-UNNAMED", "--add-opens=java.base/java.lang=ALL-UNNAMED", "--add-opens=java.base/java.util=ALL-UNNAMED")
