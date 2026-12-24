@@ -5,17 +5,22 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.speech.tts.TextToSpeech
 import android.util.Log
 import dawa.core.Beat
 import dawa.core.Clip
+import dawa.core.Meal
 import dawa.core.Part
 import dawa.core.call
 import dawa.core.readWav
 import dawa.core.resample
 import dawa.core.tumbler
+import java.util.Locale
 import kotlin.concurrent.thread
 
 /**
@@ -33,6 +38,15 @@ class Caller(private val context: Context, private val store: Store, medicine: S
     private var wake: PowerManager.WakeLock? = null
 
     @Volatile private var stopped = false
+
+    /** With no voice recorded, the phone reads the family's words in the gaps, if it has speech. */
+    private val line: String? = medicine.takeIf { voice == null }?.let { id -> store.plan().medicines.firstOrNull { it.id == id } }?.let { m ->
+        val w = words(context)
+        if (m.meal == Meal.ANY) m.words else "${m.words}, ${w.meal(m.meal)}"
+    }
+    private var speech: TextToSpeech? = null
+    private var speechReady = false
+    private val handler = Handler(Looper.getMainLooper())
 
     fun samples(beat: Beat): FloatArray {
         val source = when (beat.part) {
@@ -60,6 +74,7 @@ class Caller(private val context: Context, private val store: Store, medicine: S
         }
         wake = context.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "dawa:ring").apply { acquire(90_000) }
         stir()
+        readAloud()
         t.play()
         thread(name = "dawa-call") {
             val played = runCatching {
@@ -78,7 +93,28 @@ class Caller(private val context: Context, private val store: Store, medicine: S
             played.onFailure { if (!stopped) Log.w("dawa", "the ring broke off", it) }
             // Only this thread writes to the track, so only this thread may let it go.
             runCatching { t.release() }
-            if (!stopped) done()
+            if (!stopped) {
+                handler.post { runCatching { speech?.shutdown() } }
+                done()
+            }
+        }
+    }
+
+    private fun readAloud() {
+        val text = line?.takeIf { it.isNotBlank() } ?: return
+        runCatching {
+            speech = TextToSpeech(context.applicationContext) { status ->
+                val s = speech
+                if (status != TextToSpeech.SUCCESS || s == null || stopped) return@TextToSpeech
+                speechReady = s.setLanguage(Locale(if (words(context).hi) "hi" else "en", "IN")) >= 0
+                s.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            }
+        }.onFailure { Log.w("dawa", "no speech", it) }
+        // Timed from the beats, as the recorded voice would be: after each stirring of the tumbler.
+        var at = 0.0
+        for (beat in beats) {
+            if (beat.part == Part.QUIET) handler.postDelayed({ if (speechReady && !stopped) speech?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "medicine") }, (at * 1000).toLong())
+            at += beat.seconds
         }
     }
 
@@ -94,6 +130,8 @@ class Caller(private val context: Context, private val store: Store, medicine: S
         if (stopped) return
         stopped = true
         runCatching { context.getSystemService(Vibrator::class.java).cancel() }
+        handler.removeCallbacksAndMessages(null)
+        runCatching { speech?.run { stop(); shutdown() } }
         // Stops the sound at once, and lets a waiting write return.
         runCatching { track?.run { pause(); flush() } }
         runCatching { volumeBefore?.let { audio.setStreamVolume(AudioManager.STREAM_ALARM, it, 0) } }

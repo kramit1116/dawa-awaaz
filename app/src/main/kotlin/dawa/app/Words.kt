@@ -148,7 +148,7 @@ class Words(val hi: Boolean) {
     val tooQuiet get() = p("आवाज़ बहुत धीमी है। फ़ोन पास रखकर फिर बोलिए।", "Too quiet. Hold the phone closer and say it again.")
     val tooShort get() = p("बहुत छोटा रह गया। फिर बोलिए।", "Too short. Say it again.")
     val voiceSaved get() = p("आवाज़ ठीक है।", "The voice is good.")
-    val noVoice get() = p("अभी आवाज़ नहीं है। तब सिर्फ़ गिलास की घंटी बजेगी।", "No voice yet. Only the tumbler will ring.")
+    val noVoice get() = p("अभी आवाज़ नहीं है। गिलास की घंटी बजेगी, और हो सका तो फ़ोन आपके लिखे शब्द पढ़ेगा।", "No voice yet. The tumbler will ring, and the phone will read your words if it can.")
     val micRefused get() = p("माइक की इजाज़त नहीं मिली। फ़ोन की सेटिंग में इजाज़त दें।", "The microphone was not allowed. Allow it in the phone's settings.")
     val cannotRead get() = p("यह फ़ाइल पढ़ी नहीं जा सकी।", "That file could not be read.")
     val trialTitle get() = p("अब आज़माइए", "Now try it")
