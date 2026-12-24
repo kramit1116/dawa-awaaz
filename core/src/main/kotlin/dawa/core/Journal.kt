@@ -19,8 +19,12 @@ sealed interface Event {
     /** "Pressed by mistake". */
     data class Undone(override val dose: DoseId, override val at: Instant) : OfDose
 
-    /** The phone could not have rung between these two moments. */
-    data class Off(val from: Instant, override val at: Instant) : Event
+    /**
+     * No code of ours ran between these two moments. `sure` means the phone said it was shutting down.
+     * Without that nobody knows whether it was off or had stopped the app, and a ring that did not come
+     * in such a stretch is still a missed ring.
+     */
+    data class Off(val from: Instant, override val at: Instant, val sure: Boolean = false) : Event
 }
 
 /** The journal, indexed by dose so that it stays quick after years. */
@@ -57,6 +61,9 @@ class Journal(events: List<Event> = emptyList()) {
     }
 
     fun offAt(moment: Instant) = offs.any { !moment.isBefore(it.from) && moment.isBefore(it.at) }
+
+    /** The phone itself said it was shutting down before this moment. */
+    fun surelyOffAt(moment: Instant) = offs.any { it.sure && !moment.isBefore(it.from) && moment.isBefore(it.at) }
 
     /** Every dose that was answered "taken" and still stands. */
     fun allTaken(): List<Event.Taken> = doses.keys.mapNotNull(::taken)

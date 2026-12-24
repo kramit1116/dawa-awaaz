@@ -28,12 +28,12 @@ class Schedule(private val plan: Plan, private val journal: Journal, private val
     fun day(date: LocalDate): List<Due> =
         Slot.entries.flatMap { slot ->
             plan.medicines.filter { slot in it.slots && it.onDay(date) }.mapNotNull { m ->
-                val at = momentOf(date, plan.time(slot), zone)
+                val at = plan.moment(date, slot, zone)
                 if (at.isBefore(m.since)) null else Due(DoseId(m.id, date, slot), at)
             }
         }.sortedBy { it.at }
 
-    fun scheduledAt(dose: DoseId): Instant = momentOf(dose.date, plan.time(dose.slot), zone)
+    fun scheduledAt(dose: DoseId): Instant = plan.moment(dose.date, dose.slot, zone)
 
     /** Halfway from this dose to the next one of the same medicine. */
     fun lateAt(dose: DoseId): Instant {
@@ -41,19 +41,22 @@ class Schedule(private val plan: Plan, private val journal: Journal, private val
         val m = plan.medicine(dose.medicine) ?: return at.plus(LONGEST_WAIT)
         var date = dose.date
         repeat(16) {
-            val next = m.slots.filter { m.onDay(date) }.map { momentOf(date, plan.time(it), zone) }.filter { it.isAfter(at) }.minOrNull()
+            val next = m.slots.filter { m.onDay(date) }.map { plan.moment(date, it, zone) }.filter { it.isAfter(at) }.minOrNull()
             if (next != null) return at.plus(Duration.between(at, next).dividedBy(2)).coerceAtMost(at.plus(LONGEST_WAIT))
             date = date.plusDays(1)
         }
         return at.plus(LONGEST_WAIT)
     }
 
+    /** Whether to ask someone first. A different question from why there was no ring. */
+    fun isLate(dose: DoseId, now: Instant) = !now.isBefore(lateAt(dose))
+
     fun state(dose: DoseId, now: Instant): State {
         if (journal.taken(dose) != null) return State.TAKEN
         val at = scheduledAt(dose)
         if (now.isBefore(at)) return State.NOT_DUE
         if (journal.offAt(at) && journal.of(dose).none { it is Event.Rang }) return State.PHONE_OFF
-        return if (now.isBefore(lateAt(dose))) State.PENDING else State.LATE
+        return if (isLate(dose, now)) State.LATE else State.PENDING
     }
 
     /**

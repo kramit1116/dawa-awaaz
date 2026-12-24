@@ -57,7 +57,31 @@ data class Plan(
     fun medicine(id: String) = medicines.firstOrNull { it.id == id }
     fun time(slot: Slot): LocalTime = times[slot] ?: DEFAULT_TIMES.getValue(slot)
 
+    /** When a dose of this date and time of day happens. A night after midnight belongs to the evening before. */
+    fun moment(date: LocalDate, slot: Slot, zone: ZoneId): Instant {
+        val time = time(slot)
+        return momentOf(if (slot == Slot.NIGHT && time.isBefore(DAY_TURNS)) date.plusDays(1) else date, time, zone)
+    }
+
     companion object {
+        /** A day, as people mean it, ends at four in the morning. */
+        val DAY_TURNS: LocalTime = LocalTime.of(4, 0)
+
+        /**
+         * The first time of day that is out of order, or null. Morning, afternoon, evening and night
+         * must follow one another within one day that runs from four to four.
+         */
+        fun outOfOrder(times: Map<Slot, LocalTime>): Slot? {
+            var last = -1
+            for (slot in Slot.entries) {
+                val time = times[slot] ?: DEFAULT_TIMES.getValue(slot)
+                val minutes = Math.floorMod(time.toSecondOfDay() / 60 - DAY_TURNS.toSecondOfDay() / 60, 24 * 60)
+                if (minutes <= last) return slot
+                last = minutes
+            }
+            return null
+        }
+
         val DEFAULT_TIMES = mapOf(
             Slot.MORNING to LocalTime.of(8, 0),
             Slot.NOON to LocalTime.of(13, 0),

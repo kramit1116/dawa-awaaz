@@ -81,7 +81,36 @@ class ScheduleTest {
         val planned = listOf(Ring(at("2026-03-05T18:00"), listOf(dose)))
         assertEquals(planned, missed(planned, Journal(), at("2026-03-05T20:00")))
         assertTrue(missed(planned, Journal(listOf(Event.Rang(dose, at("2026-03-05T18:00:02")))), at("2026-03-05T20:00")).isEmpty())
-        assertTrue(missed(planned, Journal(listOf(Event.Off(at("2026-03-05T17:00"), at("2026-03-05T19:00")))), at("2026-03-05T20:00")).isEmpty())
+        assertTrue(missed(planned, Journal(listOf(Event.Off(at("2026-03-05T17:00"), at("2026-03-05T19:00"), sure = true))), at("2026-03-05T20:00")).isEmpty())
+        // Nobody knows why no code ran: the ring was still missed.
+        assertEquals(planned, missed(planned, Journal(listOf(Event.Off(at("2026-03-05T17:00"), at("2026-03-05T19:00")))), at("2026-03-05T20:00")))
+    }
+
+    @Test fun aNightAfterMidnightBelongsToTheEveningBefore() {
+        val plan = Plan(listOf(med(slots = arrayOf(Slot.MORNING, Slot.NIGHT))), Plan.DEFAULT_TIMES + (Slot.NIGHT to LocalTime.of(0, 0)))
+        val s = Schedule(plan, Journal(), india)
+        val tonight = DoseId("white", day, Slot.NIGHT)
+        assertEquals(at("2026-03-06T00:00"), s.scheduledAt(tonight))
+        assertEquals(State.NOT_DUE, s.state(tonight, at("2026-03-05T22:00")))
+        assertEquals(listOf(Slot.MORNING, Slot.NIGHT), s.day(day).map { it.dose.slot })
+        assertEquals(listOf(tonight), s.dueNow(at("2026-03-06T00:00")))
+        assertEquals(at("2026-03-06T04:00"), s.lateAt(tonight))
+    }
+
+    @Test fun theFourTimesMustFollowOneAnother() {
+        assertEquals(null, Plan.outOfOrder(Plan.DEFAULT_TIMES))
+        assertEquals(null, Plan.outOfOrder(Plan.DEFAULT_TIMES + (Slot.NIGHT to LocalTime.of(0, 30))))
+        assertEquals(Slot.NIGHT, Plan.outOfOrder(Plan.DEFAULT_TIMES + (Slot.NIGHT to LocalTime.of(17, 0))))
+        assertEquals(Slot.EVENING, Plan.outOfOrder(Plan.DEFAULT_TIMES + (Slot.EVENING to LocalTime.of(12, 0))))
+        // Three in the morning is still last night, so a "morning" there would come after everything.
+        assertEquals(Slot.NOON, Plan.outOfOrder(Plan.DEFAULT_TIMES + (Slot.MORNING to LocalTime.of(3, 0))))
+    }
+
+    @Test fun lateIsAskedEvenOfADoseThePhoneWasOffFor() {
+        val s = Schedule(Plan(listOf(med(slots = arrayOf(Slot.MORNING, Slot.NIGHT)))), Journal(listOf(Event.Off(at("2026-03-05T06:00"), at("2026-03-05T20:00")))), india)
+        val morning = DoseId("white", day, Slot.MORNING)
+        assertEquals(State.PHONE_OFF, s.state(morning, at("2026-03-05T20:00")))
+        assertTrue(s.isLate(morning, at("2026-03-05T20:00")))
     }
 
     @Test fun theMonthPageHasAShapeForEachDayIncludingTheTwentyNinthOfFebruary() {
