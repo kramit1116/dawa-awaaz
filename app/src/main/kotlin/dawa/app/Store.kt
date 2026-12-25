@@ -37,8 +37,27 @@ class Store(val dir: File) {
 
     fun photo(medicine: String) = File(media, "$medicine.jpg")
     fun voice(medicine: String) = File(media, "$medicine.wav")
-    /** A recording somebody asked not to hear. */
-    fun awayVoice(medicine: String) = File(media, "$medicine.away.wav")
+
+    /** Every recording that was put away or recorded over for this medicine, the latest first. */
+    fun awayVoices(medicine: String): List<File> {
+        val name = Regex(Regex.escape(medicine) + """\.away(\d+)\.wav""")
+        return media.listFiles().orEmpty()
+            .mapNotNull { f -> name.matchEntire(f.name)?.let { it.groupValues[1].toInt() to f } }
+            .sortedByDescending { it.first }.map { it.second }
+    }
+
+    /**
+     * Sets a recording aside under a new number. Nothing is written over: it may be all there is left
+     * of somebody. A copy of one already aside takes its place as the latest.
+     */
+    fun putAway(medicine: String, recording: File) {
+        if (!recording.exists()) return
+        val kept = awayVoices(medicine)
+        val next = 1 + (kept.firstOrNull()?.name?.removePrefix("$medicine.away")?.removeSuffix(".wav")?.toInt() ?: 0)
+        val bytes = recording.readBytes()
+        check(recording.renameTo(File(media, "$medicine.away$next.wav"))) { "could not keep the recording" }
+        kept.filter { it.readBytes().contentEquals(bytes) }.forEach { it.delete() }
+    }
     val face get() = File(media, "family.jpg")
 
     private fun write(file: File, text: String) {

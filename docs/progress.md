@@ -20,6 +20,11 @@
   screen to sleep. The unlock that followed failed too, so the fifth ring never ran. `ci/alarms.py` now sleeps the screen
   before that ring and checks that the unlock took. Not yet run: push `claude/build:claude/ci` on 2026-12-26 or later.
   Until then finding 11 and the emulator half of 5 stay unproven.
+- Recheck 1 (2026-12-25): A to E fixed, each with a test. A: put-away and recorded-over voices are kept under numbers
+  (`<id>.awayN.wav`, in the backup with their dates) and listed on the voice page. B: a shutdown note is good for one
+  restart, and is dropped if the phone did not go down. C: stock uses the evening a night belongs to. D: the last ring
+  to stop puts the volume back. E: "Remove this medicine", and its question says the voices go too.
+  Still owed: the CI run below (finding 11 and the emulator half of 5).
 - Known: a time changed by the family re-plans, so rings of the old plan that had not yet been judged are forgotten.
 - Known: PdfDocument does not work under Robolectric, so the PDF is checked only on the emulator. A voice note that is
   not WAV is decoded by the phone and has not been tried on any device.

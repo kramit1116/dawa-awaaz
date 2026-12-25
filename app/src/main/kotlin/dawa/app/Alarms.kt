@@ -27,6 +27,7 @@ object Alarms {
     private const val REMEMBERED = 200
     private const val CHECK = 100
     private const val TRIAL = 101
+    private const val SHUTTING_DOWN_MS = 5 * 60_000L
 
     const val ACTION_RING = "dawa.RING"
     const val ACTION_CHECK = "dawa.CHECK"
@@ -64,6 +65,7 @@ object Alarms {
         val zone = Clock.zone()
 
         Caller.restoreVolume(context)
+        settleShutdownNote(context, store, now)
         // A clock moved forward jumps over rings that never had their time.
         val heardUntil = now.minus(clockJump(context, store, now))
 
@@ -133,20 +135,40 @@ object Alarms {
     /** Heard only by a running app: the phone is going down, so what it misses from now it could not have rung. */
     fun shuttingDown(context: Context) = Store(context).update { put("shutdown", Clock.now().toEpochMilli()) }
 
+    /** The stretch from the last sign of life to the restart. */
+    private fun writeStretch(store: Store, boot: Instant) {
+        val status = store.status
+        if (!status.has("alive")) return
+        val alive = Instant.ofEpochMilli(status.getLong("alive"))
+        val down = if (status.has("shutdown")) Instant.ofEpochMilli(status.getLong("shutdown")).coerceAtLeast(alive) else null
+        // Up to the shutdown, or to the restart if none was heard, nobody knows why nothing ran.
+        val unknown = down ?: boot
+        if (alive.isBefore(unknown)) store.add(Event.Off(alive, unknown))
+        if (down != null && down.isBefore(boot)) store.add(Event.Off(down, boot, sure = true))
+    }
+
+    /**
+     * A note of a shutdown is good for one restart. Some phones send no word after it: if we are
+     * running and the phone has restarted since, close that stretch now. If it never did restart,
+     * the note is dropped, so that it cannot excuse rings missed days later.
+     */
+    private fun settleShutdownNote(context: Context, store: Store, now: Instant) {
+        val status = store.status
+        if (!status.has("shutdown")) return
+        if (status.has("aliveBoot") && status.optInt("aliveBoot") != bootCount(context)) {
+            writeStretch(store, now.minusMillis(SystemClock.elapsedRealtime()))
+        } else if (now.toEpochMilli() - status.getLong("shutdown") < SHUTTING_DOWN_MS) {
+            return
+        }
+        store.update { remove("shutdown") }
+    }
+
     /** After a restart: write down the stretch in which nothing ran, then carry on. */
     fun booted(context: Context) {
         val store = Store(context)
         val now = Clock.now()
         val boot = now.minusMillis(SystemClock.elapsedRealtime())
-        val status = store.status
-        if (status.has("alive")) {
-            val alive = Instant.ofEpochMilli(status.getLong("alive"))
-            val down = if (status.has("shutdown")) Instant.ofEpochMilli(status.getLong("shutdown")).coerceAtLeast(alive) else null
-            // Up to the shutdown, or to the restart if none was heard, nobody knows why nothing ran.
-            val unknown = down ?: boot
-            if (alive.isBefore(unknown)) store.add(Event.Off(alive, unknown))
-            if (down != null && down.isBefore(boot)) store.add(Event.Off(down, boot, sure = true))
-        }
+        writeStretch(store, boot)
         store.update {
             remove("shutdown")
             put("bootedAt", boot.toEpochMilli())

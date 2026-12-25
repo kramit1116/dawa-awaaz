@@ -69,6 +69,19 @@ class ScheduleTest {
         assertEquals(listOf(dose), Schedule(Plan(listOf(m)), Journal(), india).day(day).map { it.dose })
     }
 
+    @Test fun stockCountsTonightWhenNightIsAfterMidnight() {
+        val m = med(stock = Stock(2 * 4, at("2026-03-05T10:00")))
+            .copy(slots = setOf(Slot.NIGHT))
+        val now = at("2026-03-05T10:00")
+        for (night in listOf("23:30", "00:30")) {
+            val plan = Plan(listOf(m), Plan.DEFAULT_TIMES + (Slot.NIGHT to LocalTime.parse(night)))
+            assertEquals(night, 2L, left(plan, Journal(), m, now, india)!!.daysLeft)
+        }
+        // Ten past midnight: the dose of the evening just gone is still to come, and takes one.
+        val plan = Plan(listOf(m), Plan.DEFAULT_TIMES + (Slot.NIGHT to LocalTime.parse("00:30")))
+        assertEquals(1L, left(plan, Journal(), m, at("2026-03-06T00:10"), india)!!.daysLeft)
+    }
+
     @Test fun stockWalksThePlanForward() {
         val m = med(stock = Stock(3 * 4, at("2026-03-05T12:00")))
         val now = at("2026-03-05T12:00")

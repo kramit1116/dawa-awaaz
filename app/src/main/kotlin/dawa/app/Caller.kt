@@ -144,8 +144,11 @@ class Caller(private val context: Context, private val store: Store, medicine: S
         runCatching {
             volumeBefore?.let {
                 ringing.remove(this)
-                audio.setStreamVolume(AudioManager.STREAM_ALARM, it, 0)
-                if (ringing.isEmpty()) store.update { remove("volumeBefore"); remove("volumeSet") }
+                // While another of us is still ringing, the volume stays up; the last one puts it back.
+                if (ringing.isEmpty()) {
+                    audio.setStreamVolume(AudioManager.STREAM_ALARM, it, 0)
+                    store.update { remove("volumeBefore"); remove("volumeSet") }
+                }
             }
         }
         runCatching { wake?.takeIf { it.isHeld }?.release() }

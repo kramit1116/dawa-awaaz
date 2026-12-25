@@ -54,6 +54,7 @@ class FamilyActivity : Gated() {
     private var draft = Draft()
     private var recorder: Recorder? = null
     private var listening: Caller? = null
+    private var heard = ""
     private var shown = YearMonth.now()
 
     override fun onCreate(state: Bundle?) {
@@ -323,7 +324,10 @@ class FamilyActivity : Gated() {
         view.addView(plain(w.back) { typed?.invoke(); goBack() }.lay(params(top = dp(10))))
         // Two touches from the first page: the medicine, then this.
         if (name == "photo") d.old?.let { old -> voiceSwitch(old.id, name)?.let { view.addView(it.lay(params(top = dp(32)))) } }
-        d.old?.let { old -> view.addView(plain(w.remove) { confirm(w.remove + ": " + old.words) { remove(old) } }.lay(params(top = dp(32)))) }
+        d.old?.let { old -> view.addView(plain(w.removeMedicine) {
+            val voices = store.voice(old.id).exists() || store.awayVoices(old.id).isNotEmpty()
+            confirm(w.removeMedicine + ": " + old.words + if (voices) "\n" + w.voicesGoToo else "") { remove(old) }
+        }.lay(params(top = dp(32)))) }
         show(view)
     }
 
@@ -335,19 +339,21 @@ class FamilyActivity : Gated() {
                 .apply { id = ID_RECORD }.lay(params(top = dp(18))),
         )
         if (draftVoice.exists() && !recording) {
-            val playing = listening != null
+            val playing = listening != null && heard == DRAFT
             addView(plain(if (playing) w.stopRecording else w.listen) { if (playing) step("voice") else listen() }.apply { id = ID_LISTEN }.lay(params(top = dp(10))))
         } else if (!recording) {
             addView(say(w.noVoice).lay(params(top = dp(14))))
         }
         if (!recording) voiceSwitch(draft.old?.id, "voice")?.let { addView(it.lay(params(top = dp(24)))) }
+        if (!recording) draft.old?.let { earlierVoices(it.id) }
     }
 
     /** Once through, as the start of a ring sounds. */
-    private fun listen() {
-        val c = runCatching { Caller(this, store, DRAFT, once = true) }.getOrNull() ?: return
+    private fun listen(recording: String = DRAFT) {
+        val c = runCatching { Caller(this, store, recording, once = true) }.getOrNull() ?: return
         listening?.stop()
         listening = c
+        heard = recording
         runCatching {
             c.start {
                 runOnUiThread {
@@ -367,20 +373,48 @@ class FamilyActivity : Gated() {
      * it may be all there is left of somebody.
      */
     private fun voiceSwitch(medicine: String?, onPage: String): View? {
-        val away = medicine?.let { store.awayVoice(it) }
+        val latest = medicine?.let { store.awayVoices(it).firstOrNull() }
         val inUse = draftVoice.exists() || medicine?.let { store.voice(it).exists() } == true
         return when {
             inUse -> plain(w.removeVoice) {
-                if (medicine != null && store.voice(medicine).exists()) store.voice(medicine).renameTo(store.awayVoice(medicine))
-                draftVoice.delete()
+                if (medicine != null) putVoicesAway(medicine) else draftVoice.delete()
                 step(onPage)
             }.apply { id = ID_VOICE_AWAY }
-            away?.exists() == true -> plain(w.bringVoiceBack) {
-                away.renameTo(store.voice(medicine))
-                store.voice(medicine).copyTo(draftVoice, overwrite = true)
-                step(onPage)
-            }.apply { id = ID_VOICE_BACK }
+            latest != null -> plain(w.bringVoiceBack) { takeUp(medicine, latest); step(onPage) }.apply { id = ID_VOICE_BACK }
             else -> null
+        }
+    }
+
+    /** The saved voice, and then a newer one not yet saved, so that the newest comes back first. */
+    private fun putVoicesAway(medicine: String) {
+        val saved = store.voice(medicine)
+        val unsaved = draftVoice.exists() && !(saved.exists() && saved.readBytes().contentEquals(draftVoice.readBytes()))
+        store.putAway(medicine, saved)
+        if (unsaved) store.putAway(medicine, draftVoice) else draftVoice.delete()
+    }
+
+    /** An earlier recording becomes the voice again; the one it replaces is kept. */
+    private fun takeUp(medicine: String, recording: File) {
+        val held = File(store.media, "$medicine.taking")
+        check(recording.renameTo(held)) { "could not take up the recording" }
+        putVoicesAway(medicine)
+        check(held.renameTo(store.voice(medicine))) { "could not take up the recording" }
+        store.voice(medicine).copyTo(draftVoice, overwrite = true)
+    }
+
+    /** The other recordings, when "bring the voice back" alone would not reach them all. */
+    private fun LinearLayout.earlierVoices(medicine: String) {
+        val kept = store.awayVoices(medicine)
+        val inUse = draftVoice.exists() || store.voice(medicine).exists()
+        if (kept.isEmpty() || (!inUse && kept.size == 1)) return
+        addView(say(w.earlierVoices, 22).lay(params(top = dp(28))))
+        kept.forEachIndexed { i, file ->
+            val day = w.date(java.time.Instant.ofEpochMilli(file.lastModified()).atZone(Clock.zone()).toLocalDate())
+            val key = file.name.removeSuffix(".wav")
+            addView(say(w.voiceFrom(day, i + 1)).lay(params(top = dp(14))))
+            val playing = listening != null && heard == key
+            addView(plain(if (playing) w.stopRecording else w.listen) { if (playing) step("voice") else listen(key) }.apply { id = ID_EARLIER_LISTEN + i }.lay(params(top = dp(4))))
+            addView(plain(w.useThisVoice) { takeUp(medicine, file); step("voice") }.apply { id = ID_EARLIER_USE + i }.lay(params(top = dp(4))))
         }
     }
 
@@ -455,7 +489,12 @@ class FamilyActivity : Gated() {
             stock = stock, warnDays = d.warnDays,
         )
         draftPhoto.takeIf { it.exists() }?.copyTo(store.photo(d.id), overwrite = true)
-        if (draftVoice.exists()) draftVoice.copyTo(store.voice(d.id), overwrite = true)
+        if (draftVoice.exists()) {
+            val saved = store.voice(d.id)
+            // Recorded over: the one before is kept.
+            if (saved.exists() && !saved.readBytes().contentEquals(draftVoice.readBytes())) store.putAway(d.id, saved)
+            draftVoice.copyTo(saved, overwrite = true)
+        }
         draftPhoto.delete()
         draftVoice.delete()
         val plan = store.plan()
@@ -470,7 +509,7 @@ class FamilyActivity : Gated() {
         store.save(plan.copy(medicines = plan.medicines.filter { it.id != m.id }))
         store.photo(m.id).delete()
         store.voice(m.id).delete()
-        store.awayVoice(m.id).delete()
+        store.awayVoices(m.id).forEach { it.delete() }
         // Its planned rings are no longer owed.
         store.savePlanned(emptyList())
         Alarms.wake(this)
@@ -711,5 +750,7 @@ class FamilyActivity : Gated() {
         const val ID_LISTEN = 4300
         const val ID_VOICE_AWAY = 4301
         const val ID_VOICE_BACK = 4302
+        const val ID_EARLIER_LISTEN = 4400
+        const val ID_EARLIER_USE = 4500
     }
 }

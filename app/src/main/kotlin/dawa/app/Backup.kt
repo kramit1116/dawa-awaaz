@@ -9,21 +9,22 @@ import java.util.zip.ZipOutputStream
 
 /** Everything, as one ordinary zip file, and back again on a new phone. */
 object Backup {
-    private val MEDIA = Regex("media/(family|[a-z0-9]{1,24})\\.(jpg|wav|away\\.wav)")
+    private val MEDIA = Regex("media/(family|[a-z0-9]{1,24})\\.(jpg|wav|away\\d{1,6}\\.wav)")
     private const val MARK = "dawa-awaaz.txt"
     private const val MAX_FILE = 30L * 1024 * 1024
     private const val MAX_ALL = 300L * 1024 * 1024
 
     fun write(store: Store, out: OutputStream) {
         ZipOutputStream(out).use { zip ->
-            fun put(name: String, bytes: ByteArray) {
-                zip.putNextEntry(ZipEntry(name))
+            fun put(name: String, bytes: ByteArray, changed: Long? = null) {
+                // A recording keeps its date: it is how one voice is told from another.
+                zip.putNextEntry(ZipEntry(name).apply { if (changed != null) time = changed })
                 zip.write(bytes)
                 zip.closeEntry()
             }
             put(MARK, "Dawa Awaaz backup, version 1\n".toByteArray())
             listOf("plan.json", "journal.log").map { File(store.dir, it) }.filter { it.exists() }.forEach { put(it.name, it.readBytes()) }
-            store.media.listFiles().orEmpty().sortedBy { it.name }.filter { MEDIA.matches("media/${it.name}") }.forEach { put("media/${it.name}", it.readBytes()) }
+            store.media.listFiles().orEmpty().sortedBy { it.name }.filter { MEDIA.matches("media/${it.name}") }.forEach { put("media/${it.name}", it.readBytes(), it.lastModified()) }
         }
     }
 
@@ -55,6 +56,7 @@ object Backup {
                             out.write(buffer, 0, n)
                         }
                     }
+                    if (entry.time > 0) file.setLastModified(entry.time)
                 }
             }
             marked && Store(fresh).loads()

@@ -184,8 +184,8 @@ class LivesTest {
         pills = maxOf(0, pills)
         assertEquals("seed $seed: pills left", pills, got!!.quarters)
         val today = now.atZone(zone).toLocalDate()
-        val doses = (0L..900L).map(today::plusDays).filter(m::onDay).flatMap { date -> m.slots.map { DoseId(m.id, date, it) to momentOf(date, plan.time(it), zone) } }
-            .filter { (dose, at) -> journal.taken(dose) == null && !(dose.date == today && at < now - Duration.ofHours(1)) }
+        val doses = (-1L..900L).map(today::plusDays).filter(m::onDay).flatMap { date -> m.slots.map { DoseId(m.id, date, it) to plan.moment(date, it, zone) } }
+            .filter { (dose, at) -> journal.taken(dose) == null && at >= now - Duration.ofHours(1) }
             .sortedBy { it.second }
         var expected: LocalDate? = null
         for ((i, d) in doses.withIndex()) if ((i + 1) * m.quartersPerDose > pills) {

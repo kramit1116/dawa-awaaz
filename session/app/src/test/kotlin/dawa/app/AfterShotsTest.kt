@@ -42,6 +42,15 @@ class AfterShotsTest {
         a.shot("after-edit-$tag")
         a.view(FamilyActivity.ID_VOICE_AWAY)!!.performClick()
         a.shot("after-edit-away-$tag")
+        // Two recordings put away and a third in use: the voice page lists the earlier ones.
+        val store = Store(app)
+        val one = store.awayVoices("white").first().readBytes()
+        store.voice("white").writeBytes(one + byteArrayOf(0, 0))
+        store.putAway("white", store.voice("white"))
+        store.voice("white").writeBytes(one)
+        a.edit(store.plan().medicine("white"))
+        repeat(FamilyActivity.STEPS.size - 1) { a.view(FamilyActivity.ID_NEXT)!!.performClick() }
+        a.shot("after-voices-$tag")
         val page = MonthPainter(app, YearMonth.of(2027, 1)).picture()
         System.getProperty("shots.dir")?.let { dir -> File(dir, "after-month-$tag.png").outputStream().use { page.compress(Bitmap.CompressFormat.PNG, 100, it) } }
     }

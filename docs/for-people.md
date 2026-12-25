@@ -23,7 +23,7 @@ All words are in `app/src/main/kotlin/dawa/app/Words.kt`. Please read these alou
 - अभी बाक़ी (still to take), थोड़ी देर बाद (in a little while), ले ली (taken)
 - "देर हो गई है। पहले रिंकू या डॉक्टर से पूछिए।"
 - "घंटी बंद है। रिंकू को बताइए।"
-- "घंटी नहीं आई: फ़ोन बंद था, या उसने ऐप रोक दिया था", "यहाँ दबाइए", "यह आवाज़ हटाएँ", "हटाई हुई आवाज़ वापस लाएँ"
+- "घंटी नहीं आई: फ़ोन बंद था, या उसने ऐप रोक दिया था", "यहाँ दबाइए", "यह आवाज़ हटाएँ", "हटाई हुई आवाज़ वापस लाएँ", "पहले की आवाज़ें", "यही आवाज़ रखें", "यह दवा हटाएँ", "इसकी सारी आवाज़ें भी मिट जाएँगी"
 - गोली is used for every tablet or capsule. Syrups and injections have no word or picture yet.
 - ‘परेशान न करें’, ‘ज़बरदस्ती बंद’, ‘ऑटोस्टार्ट’: do these match what the phone's own settings say?
 

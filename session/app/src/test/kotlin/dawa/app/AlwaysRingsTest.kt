@@ -83,6 +83,32 @@ class AlwaysRingsTest {
         assertTrue(Store(app).doses(came = false).isEmpty())
     }
 
+    @Test fun aShutdownNoteWithNoBootMessageDoesNotForgiveLaterRings() {
+        Alarms.wake(app)
+        Now.set("06:30")
+        Alarms.shuttingDown(app)
+        // It comes up again, but no word of that reaches us; the next day somebody opens the app.
+        clearAlarms()
+        Now.wall("10:00", "2027-01-06")
+        android.provider.Settings.Global.putInt(app.contentResolver, android.provider.Settings.Global.BOOT_COUNT, ++boots)
+        Alarms.wake(app)
+        assertFalse(Store(app).status.has("shutdown"))
+        assertFalse("off overnight, as it said", Store(app).status.has("missedAt"))
+        // Then three silent days, and a restart that is announced.
+        restart("10:00", "2027-01-09")
+        assertTrue(Store(app).status.has("missedAt"))
+        assertTrue(Store(app).doses(came = false).keys.any { "2027-01-07" in it })
+    }
+
+    @Test fun aShutdownThatNeverHappenedIsForgotten() {
+        Alarms.wake(app)
+        Now.set("06:30")
+        Alarms.shuttingDown(app)
+        Now.set("06:40")
+        Alarms.wake(app)
+        assertFalse(Store(app).status.has("shutdown"))
+    }
+
     @Test fun aRestartDoesNotWipeOutThatRingsWereMissed() {
         Alarms.wake(app)
         // No code of ours runs for three days, then somebody worried restarts the phone.

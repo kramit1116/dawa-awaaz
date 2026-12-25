@@ -85,9 +85,71 @@ class AfterTheRingTest {
         a.edit(store.plan().medicine("white"))
         a.view(FamilyActivity.ID_VOICE_AWAY)!!.performClick()
         assertFalse(store.voice("white").exists())
-        assertTrue(store.awayVoice("white").exists())
+        assertEquals(1, store.awayVoices("white").size)
         a.view(FamilyActivity.ID_VOICE_BACK)!!.performClick()
         assertTrue(store.voice("white").readBytes().contentEquals(before))
+    }
+
+    private fun recording(n: Int) = ByteArray(64) { n.toByte() }
+    private fun Store.kept() = awayVoices("white").map { it.readBytes()[0].toInt() }
+
+    @Test fun puttingAwayASecondVoiceKeepsTheFirst() {
+        val store = Store(app)
+        val a = family()
+        for (n in 1..2) {
+            store.voice("white").writeBytes(recording(n))
+            a.edit(store.plan().medicine("white"))
+            a.view(FamilyActivity.ID_VOICE_AWAY)!!.performClick()
+        }
+        assertEquals(listOf(2, 1), store.kept())
+    }
+
+    @Test fun recordingOverAVoiceKeepsItAndItCanBeChosenAgain() {
+        val store = Store(app)
+        store.voice("white").writeBytes(recording(1))
+        val a = family()
+        a.edit(store.plan().medicine("white"))
+        // What a new recording leaves behind before Save.
+        store.voice("draft").writeBytes(recording(2))
+        a.saveDraft()
+        assertEquals(listOf(1), store.kept())
+        assertEquals(2, store.voice("white").readBytes()[0].toInt())
+
+        a.edit(store.plan().medicine("white"))
+        repeat(FamilyActivity.STEPS.size - 1) { a.view(FamilyActivity.ID_NEXT)!!.performClick() }
+        a.view(FamilyActivity.ID_EARLIER_USE)!!.performClick()
+        assertEquals(1, store.voice("white").readBytes()[0].toInt())
+        assertEquals(listOf(2), store.kept())
+    }
+
+    @Test fun putAwayVoicesGoIntoTheBackup() {
+        val store = Store(app)
+        for (n in 1..2) {
+            store.voice("white").writeBytes(recording(n))
+            store.putAway("white", store.voice("white"))
+        }
+        val recorded = instant("2026-03-01", "10:00").toEpochMilli()
+        store.awayVoices("white").last().setLastModified(recorded)
+        val zip = java.io.ByteArrayOutputStream()
+        Backup.write(store, zip)
+        store.awayVoices("white").forEach { it.delete() }
+        assertTrue(Backup.read(store, zip.toByteArray().inputStream()))
+        assertEquals(listOf(2, 1), store.kept())
+        // Zip files keep time to two seconds.
+        assertTrue(kotlin.math.abs(store.awayVoices("white").last().lastModified() - recorded) <= 2000)
+    }
+
+    @Test fun aTryOutThatEndsDuringARingLeavesTheRingLoud() {
+        audio().setStreamVolume(AudioManager.STREAM_ALARM, 1, 0)
+        val ring = Caller(app, Store(app), "white")
+        val tryOut = Caller(app, Store(app), "white", once = true)
+        ring.start {}
+        val loud = volume()
+        tryOut.start {}
+        tryOut.stop()
+        assertEquals(loud, volume())
+        ring.stop()
+        assertEquals(1, volume())
     }
 
     @Test fun listeningIsOnceThroughAndCanBeStopped() {

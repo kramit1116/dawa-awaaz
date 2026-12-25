@@ -20,15 +20,16 @@ fun left(plan: Plan, journal: Journal, medicine: Medicine, now: Instant, zone: Z
     var rest = maxOf(0, stock.quarters - used)
     val quarters = rest
     val today = now.atZone(zone).toLocalDate()
-    var date = today
+    // Last evening's "night" may still be ahead, when night is after midnight.
+    var date = today.minusDays(1)
     var runsOut: LocalDate? = null
     var walked = 0
     while (runsOut == null && walked < 3660 && (medicine.until == null || !date.isAfter(medicine.until))) {
-        if (medicine.onDay(date)) for (slot in medicine.slots.sortedBy { plan.time(it) }) {
+        if (medicine.onDay(date)) for (slot in medicine.slots.sortedBy { plan.moment(date, it, zone) }) {
             val dose = DoseId(medicine.id, date, slot)
-            // Today's doses that are already taken, or already past, need no pills any more.
+            // Doses that are already taken, or already past, need no pills any more.
             if (journal.taken(dose) != null) continue
-            if (date == today && momentOf(date, plan.time(slot), zone).isBefore(now.minus(Schedule.CHASE))) continue
+            if (plan.moment(date, slot, zone).isBefore(now.minus(Schedule.CHASE))) continue
             if (rest < medicine.quartersPerDose) {
                 runsOut = date
                 break
@@ -38,6 +39,6 @@ fun left(plan: Plan, journal: Journal, medicine: Medicine, now: Instant, zone: Z
         date = date.plusDays(1)
         walked++
     }
-    val days = runsOut?.let { ChronoUnit.DAYS.between(today, it) }
+    val days = runsOut?.let { ChronoUnit.DAYS.between(today, it).coerceAtLeast(0) }
     return Left(quarters, runsOut, days, days != null && days <= medicine.warnDays)
 }
