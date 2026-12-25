@@ -165,13 +165,17 @@ def in_the_hand(at):
     note = shell(f"dumpsys notification --noredact | grep -A40 'pkg={PKG}' | head -80")
     # Whoever cannot read hears the voice and opens the app: the green button has to be there.
     shell(f"am start -W -n {PKG}/dawa.app.MainActivity")
-    page = None
-    for _ in range(5):
+    # A screen with something moving on it is read only between movements: give it as long as the other rings need.
+    page, until = None, device_now() + timedelta(seconds=60)
+    while page is None and device_now() < until:
         page = button("ले ली")
-        if page:
-            break
-        time.sleep(2)
+        if page is None:
+            time.sleep(2)
     shot("unlocked-app-opened")
+    if page is None:
+        print("on the screen:", re.findall(r'(?:text|package)="([^"]+)"', screen_xml())[:40])
+        print(shell("dumpsys window | grep -E 'mCurrentFocus'; dumpsys activity activities | grep -E 'ResumedActivity|ActivityRecord.*dawa' | head"))
+        print(shell("logcat -d | grep -E 'ActivityTaskManager.*dawa|AndroidRuntime|dawa:' | tail -30"))
     result = {
         "scenario": "unlocked-another-app",
         "soundStarted": heard is not None,
