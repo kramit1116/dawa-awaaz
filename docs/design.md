@@ -40,7 +40,7 @@ reading, no colour needed, no calendar.
 "थोड़ी देर बाद" as an outline, a clear gap, then "ले ली", 128 dp high, the whole width. Nothing else. Back and swipe do not answer it.
 
 - Sound: tumbler (about 6 s), voice, 4 s of quiet, voice again, quiet; for one minute. The volume climbs. Touching the photo says it again.
-- No answer: it rings again after 5, 15 and 30 minutes, then rests. The medicine stays on the day screen. It is never called missed; it is "अभी बाक़ी".
+- No answer: it rings again after 5, 15 and 30 minutes, then rests. The medicine stays on the day screen. It is never called missed; it is "अभी लेनी है".
 - "Later" rings again in 15 minutes and says when: "8:15 पर फिर घंटी बजेगी", with a small clock. It can be pressed any number of times until the dose rests.
 - Several medicines at once come **one after the other**, each with its own photo, voice and button. There is no "all taken" button.
 - "ग़लती से दब गया" is a small outlined button on the taken screen for 10 seconds, away from where the thumb was. It asks once. After that only the family side can change an answer.

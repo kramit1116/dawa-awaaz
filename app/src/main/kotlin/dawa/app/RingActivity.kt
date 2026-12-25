@@ -120,6 +120,7 @@ class RingActivity : Activity() {
     /** The next medicine to answer. Several come one after the other: there is no "all taken". */
     private fun next() {
         handler.removeCallbacksAndMessages(null)
+        settleLight()
         asking = false
         val plan = store.plan()
         val schedule = schedule(store)
@@ -220,11 +221,40 @@ class RingActivity : Activity() {
                 .apply { id = ID_TAKEN }.lay(params(top = dp(if (small) 16 else 24))),
         )
         setContentView(page)
+        if (dose.slot == Slot.NIGHT && chosen == null) brighten()
+    }
+
+    /** At night the screen comes up dim and grows brighter with the sound, so that it does not startle. */
+    private fun brighten() {
+        handler.removeCallbacks(ramp)
+        level = DIM
+        ramp.run()
+    }
+
+    private var level = DIM
+    private val ramp = object : Runnable {
+        override fun run() {
+            light(level)
+            if (level >= BRIGHT) return
+            level = minOf(BRIGHT, level + (BRIGHT - DIM) / RAMP_STEPS)
+            handler.postDelayed(this, RAMP_MS / RAMP_STEPS)
+        }
+    }
+
+    /** -1 gives the screen back to the phone's own setting. */
+    private fun light(level: Float) {
+        window.attributes = window.attributes.apply { screenBrightness = level }
+    }
+
+    private fun settleLight() {
+        handler.removeCallbacks(ramp)
+        light(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE)
     }
 
     /** More than halfway to the next dose. The app gives no opinion: ask someone. */
     private fun late(dose: DoseId, medicine: Medicine) {
         asking = false
+        settleLight()
         RingService.stop(this)
         val family = store.family()
         val ink = Look.on(dose.slot)
@@ -252,7 +282,14 @@ class RingActivity : Activity() {
         val medicine = store.plan().medicine(dose.medicine) ?: return finish()
         if (trial) {
             store.save(store.family().copy(trialDone = true))
-            store.update { put("trialArmed", false) }
+            // Kept for the family: what this one ring showed to work.
+            val locked = getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked
+            store.update {
+                put("trialArmed", false)
+                put("trialAt", Clock.now().toEpochMilli())
+                put("trialLocked", locked)
+                put("trialVoice", store.voice(medicine.id).exists())
+            }
         } else {
             store.add(Event.Taken(dose, Clock.now(), medicine.quartersPerDose))
             Alarms.wake(this)
@@ -285,6 +322,7 @@ class RingActivity : Activity() {
             page.addView(ClockFace(this, t.hour, t.minute, ink).lay(params(dp(220), dp(220))))
             page.addView(text(w.ringingAgain(t), 36, ink, bold = true, centre = true).lay(params(top = dp(24))))
         }
+        settleLight()
         setContentView(page)
         handler.postDelayed({ advance(dose) }, LATER_MS)
     }
@@ -300,14 +338,26 @@ class RingActivity : Activity() {
 
     /** The photo is gone and an empty paper is left. */
     private fun done(dose: DoseId, medicine: Medicine) {
+        settleLight()
         val ink = Look.on(dose.slot)
         val page = page(Look.sky(dose.slot))
         val undo = button(w.mistake, 24, 0, ink, height = 56) { askUndo(dose, medicine) }.apply { id = ID_UNDO }
         // Away from where the thumb was.
         page.addView(undo.lay(params(ViewGroup.LayoutParams.WRAP_CONTENT)).also { if (trial) it.visibility = View.INVISIBLE })
         val paper = EmptyPaper(this, Look.TAKEN)
+        // The paper is empty; the medicine's own picture stays small in its corner, to say which one it was.
+        val sheet = FrameLayout(this).apply {
+            addView(paper, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            addView(
+                photo(medicine).apply { id = ID_WHICH },
+                FrameLayout.LayoutParams(dp(if (small) 88 else 120), dp(if (small) 66 else 90), Gravity.BOTTOM or Gravity.END),
+            )
+        }
+        val which = FrameLayout(this).apply {
+            addView(sheet, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+        }
         val middle = column(
-            paper.lay(params(height = 0, weight = 1f)),
+            which.lay(params(height = 0, weight = 1f)),
             text(w.slotTaken(dose.slot), 36, ink, bold = true, centre = true).lay(params(top = dp(16))),
             text(w.takenAt(Clock.now().local()), 28, ink, centre = true).lay(params(top = dp(8))),
         ).apply { gravity = Gravity.CENTER }
@@ -377,6 +427,11 @@ class RingActivity : Activity() {
         const val ID_PHOTO = 1004
         const val ID_KEEP = 1005
         const val ID_YES = 1006
+        const val ID_WHICH = 1007
+        const val DIM = 0.08f
+        const val BRIGHT = 0.7f
+        const val RAMP_MS = 20_000L
+        const val RAMP_STEPS = 40
     }
 }
 

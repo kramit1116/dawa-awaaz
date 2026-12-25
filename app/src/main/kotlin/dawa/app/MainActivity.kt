@@ -11,6 +11,7 @@ import android.speech.tts.TextToSpeech
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.Toast
@@ -27,12 +28,21 @@ class MainActivity : Activity() {
     private var voice: TextToSpeech? = null
     private var voiceReady = false
 
+    /** True from the moment the app is opened until the day has been shown once. */
+    private var fresh = false
+    private var toSay: String? = null
+    /** What the present time of day says when touched. */
+    private var presentLine: String? = null
+
     override fun onCreate(state: Bundle?) {
         bare()
         super.onCreate(state)
+        fresh = state == null
         runCatching {
             voice = TextToSpeech(applicationContext) { status ->
                 if (status == TextToSpeech.SUCCESS) voiceReady = (voice?.setLanguage(Locale(if (words(this).hi) "hi" else "en", "IN")) ?: -1) >= 0
+                if (voiceReady) toSay?.let(::say)
+                toSay = null
             }
         }
     }
@@ -42,9 +52,36 @@ class MainActivity : Activity() {
         // Opening the app is one of the moments at which rings are checked and planned.
         Alarms.wake(this)
         draw()
+        val first = fresh
+        fresh = false
+        val schedule = schedule(Store(this))
+        val now = Clock.now()
         // Someone who cannot read hears the voice and opens the app: the green button must be there.
-        if (schedule(Store(this)).ringing(Clock.now()).isNotEmpty()) startActivity(Intent(this, RingActivity::class.java))
+        if (schedule.ringing(now).isNotEmpty()) return startActivity(Intent(this, RingActivity::class.java))
+        if (!first) return
+        // A little late, and the ringing over: the medicine comes up large and silent, without being asked for.
+        val waiting = schedule.day(today()).lastOrNull { schedule.state(it.dose, now) == State.PENDING }
+        if (waiting != null) open(waiting.dose) else answer()
     }
+
+    override fun onPause() {
+        toSay = null
+        super.onPause()
+    }
+
+    /**
+     * "Did I take it?" answered aloud, without a touch: the present time of day says its own line.
+     * A screen reader is already speaking, so then we keep quiet.
+     */
+    private fun answer() {
+        val reader = getSystemService(android.view.accessibility.AccessibilityManager::class.java)
+        if (reader.isTouchExplorationEnabled) return
+        val line = presentLine ?: return
+        if (voiceReady) say(line) else toSay = line
+    }
+
+    /** The day turns at four in the morning: at one o'clock, last night's medicine is still "today's". */
+    private fun today() = Clock.now().atZone(Clock.zone()).minusHours(4).toLocalDate()
 
     override fun onDestroy() {
         voice?.shutdown()
@@ -63,9 +100,7 @@ class MainActivity : Activity() {
         val journal = store.journal()
         val schedule = schedule(store)
         val now = Clock.now()
-        // The day turns at four in the morning: at one o'clock, last night's medicine is still "today's".
-        val today = now.atZone(Clock.zone()).minusHours(4).toLocalDate()
-        val doses = schedule.day(today)
+        val doses = schedule.day(today())
         val present = presentSlot(now.local().hour)
 
         window.statusBarColor = Look.HOUSE
@@ -93,6 +128,7 @@ class MainActivity : Activity() {
         if (plan.medicines.isEmpty()) {
             page.addView(text(w.noMedicines, 28).apply { gravity = Gravity.CENTER }.lay(params(height = 0, weight = 1f)))
         } else {
+            presentLine = null
             for (slot in Slot.entries) {
                 val mine = doses.filter { it.dose.slot == slot }
                 if (mine.isEmpty() && plan.medicines.none { slot in it.slots }) continue
@@ -147,6 +183,8 @@ class MainActivity : Activity() {
             row(
                 SkyView(this, slot).lay(params(dp(56), dp(48))),
                 text(w.slot(slot), 30, ink, bold = true).lay(params(0, weight = 1f, left = dp(10))),
+                // Shows that the band speaks when touched.
+                SpeakerView(this, ink).lay(params(dp(36), dp(36))),
             ),
         )
         if (doses.isEmpty()) band.addView(text(w.nothingToday, 24, ink).lay(params(top = dp(6))))
@@ -163,7 +201,7 @@ class MainActivity : Activity() {
             }
             spoken += "${m.words}, $line"
             // The medicine still lying there, or its paper empty.
-            val thing = if (state == State.TAKEN) EmptyPaper(this, Look.TAKEN) else picture(store, m.id, m.words)
+            val thing = if (state == State.TAKEN) emptied(store, m.id, m.words) else picture(store, m.id, m.words)
             val name = text(m.words, 24, ink, bold = true)
             val told = column(name, text(line, 24, ink).lay(params(top = dp(4))))
             val item = if (stacked) {
@@ -188,14 +226,22 @@ class MainActivity : Activity() {
             }
             band.addView(item.lay(params(top = dp(10))))
         }
+        val line = w.slot(slot) + ". " + spoken.ifEmpty { listOf(w.nothingToday) }.joinToString(". ")
         return band.apply {
+            if (present) presentLine = line
             gravity = Gravity.CENTER_VERTICAL
             background = box(Look.sky(slot), dp(18).toFloat(), Look.WORDS, if (present) dp(6) else 0)
             setPadding(dp(14), dp(12), dp(14), dp(12))
             minimumHeight = dp(92)
             tag = slot
-            setOnClickListener { say(w.slot(slot) + ". " + spoken.ifEmpty { listOf(w.nothingToday) }.joinToString(". ")) }
+            setOnClickListener { say(line) }
         }
+    }
+
+    /** Empty paper, with the medicine's picture small in its corner: two may have been taken. */
+    private fun emptied(store: Store, medicine: String, words: String) = FrameLayout(this).apply {
+        addView(EmptyPaper(context, Look.TAKEN), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        addView(picture(store, medicine, words).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }, FrameLayout.LayoutParams(dp(48), dp(36), Gravity.BOTTOM or Gravity.END))
     }
 
     private fun open(dose: DoseId) {

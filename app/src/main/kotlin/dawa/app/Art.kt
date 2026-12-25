@@ -174,3 +174,20 @@ class VoiceBars(context: Context, private val ink: Int, private val moving: Bool
         if (moving) postInvalidateDelayed(120)
     }
 }
+
+/** A small loudspeaker: what carries it says its line aloud when touched. */
+class SpeakerView(context: Context, private val ink: Int) : View(context) {
+    override fun onDraw(canvas: Canvas) {
+        val s = min(width, height) / 40f
+        canvas.save()
+        canvas.translate((width - 40 * s) / 2, (height - 40 * s) / 2)
+        canvas.scale(s, s)
+        val horn = Path().apply { moveTo(5f, 15f); lineTo(12f, 15f); lineTo(22f, 7f); lineTo(22f, 33f); lineTo(12f, 25f); lineTo(5f, 25f); close() }
+        canvas.drawPath(horn, paint(ink))
+        val wave = paint(ink, Paint.Style.STROKE, 3f)
+        wave.strokeCap = Paint.Cap.ROUND
+        canvas.drawArc(RectF(17f, 13f, 30f, 27f), -50f, 100f, false, wave)
+        canvas.drawArc(RectF(14f, 7f, 37f, 33f), -50f, 100f, false, wave)
+        canvas.restore()
+    }
+}

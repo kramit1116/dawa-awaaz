@@ -14,7 +14,7 @@ enum class State {
     /** Its time has not come. */
     NOT_DUE,
 
-    /** Its time has come and it is not answered yet: "अभी बाक़ी". */
+    /** Its time has come and it is not answered yet: "अभी लेनी है". */
     PENDING,
 
     /** More than halfway to the next dose: ask someone before taking it. */
