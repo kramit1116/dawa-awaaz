@@ -92,6 +92,46 @@ def unlock():
     time.sleep(8)
 
 
+def screen_state():
+    return shell("dumpsys power | grep -m1 'mWakefulness='; dumpsys window | grep -E 'mCurrentFocus|isKeyguardShowing'").strip()
+
+
+def planned_at(at):
+    """Has the app itself planned a ring for this minute?"""
+    try:
+        rings = json.loads(shell(f"run-as {PKG} cat {DATA}/planned.json"))["rings"]
+    except (json.JSONDecodeError, KeyError):
+        return False
+    wanted = int(shell(f"date -d '{at:%Y-%m-%d %H:%M}:00' +%s", check=True).strip()) * 1000
+    return any(r["at"] == wanted for r in rings)
+
+
+def open_and_plan(at):
+    """
+    Open the app, as the family does after a change, and see that it planned the ring. An activity started
+    behind a dark or locked screen never comes to the front, and so plans nothing.
+    """
+    shell("input keyevent WAKEUP; wm dismiss-keyguard")
+    time.sleep(3)
+    if "isKeyguardShowing=true" in screen_state():
+        unlock()
+    print(shell(f"am start -W -n {PKG}/dawa.app.MainActivity", check=True))
+    for _ in range(10):
+        if planned_at(at):
+            return True
+        time.sleep(2)
+    print("no ring planned;", screen_state())
+    return False
+
+
+def why_silent():
+    """Everything that could say why a ring did not come."""
+    print(screen_state())
+    print(shell(f"dumpsys alarm | grep -B2 -A4 {PKG} | head -60"))
+    print(shell(f"run-as {PKG} sh -c 'cat {DATA}/status.json; echo; cat {DATA}/planned.json; echo; tail -12 {DATA}/journal.log'"))
+    print(shell(f"logcat -d -b all | grep -E '{PKG}|dawa:|AndroidRuntime' | tail -60"))
+
+
 def ring(name, at):
     print(f"--- {name}: due {at:%H:%M}", flush=True)
     while device_now() < at - timedelta(seconds=5):
@@ -151,7 +191,7 @@ def ring(name, at):
 def in_the_hand(at):
     """A ring while the phone is unlocked and another app is open. Android shows a small note, not our page."""
     print(f"--- unlocked, another app open: due {at:%H:%M}", flush=True)
-    shell("input keyevent WAKEUP; wm dismiss-keyguard; am start -W -a android.settings.SETTINGS")
+    shell("am start -W -a android.settings.SETTINGS")
     while device_now() < at - timedelta(seconds=5):
         time.sleep(5)
     heard = None
@@ -162,7 +202,10 @@ def in_the_hand(at):
             time.sleep(1)
     time.sleep(2)
     shot("unlocked-another-app")
-    note = shell(f"dumpsys notification --noredact | grep -A40 'pkg={PKG}' | head -80")
+    # The whole listing: the words of a note with a large picture come long after the line that names the app.
+    note = shell("dumpsys notification --noredact")
+    if heard is None:
+        why_silent()
     # Whoever cannot read hears the voice and opens the app: the green button has to be there.
     shell(f"am start -W -n {PKG}/dawa.app.MainActivity")
     # A screen with something moving on it is read only between movements: give it as long as the other rings need.
@@ -249,14 +292,14 @@ def main():
     results.append({**ring("restart-not-unlocked", times["NIGHT"]), "userState": unlocked_state or locked.strip()})
 
     # A second medicine, at a new night time, for the one ring with the phone in the hand.
-    soon = device_now().replace(second=0) + timedelta(minutes=2)
+    soon = device_now().replace(second=0) + timedelta(minutes=3)
     plan["times"]["NIGHT"] = f"{soon:%H:%M}"
     plan["medicines"].append({**plan["medicines"][0], "id": "pink", "words": "अनलॉक वाली", "slots": ["NIGHT"]})
     shell(f"am force-stop {PKG}")
     put("plan.json", json.dumps(plan, ensure_ascii=False).encode())
     put("media/pink.jpg", Path("ci/strip.jpg").read_bytes())
-    shell(f"am start -W -n {PKG}/dawa.app.MainActivity", check=True)
-    results.append(in_the_hand(soon))
+    planned_for_the_hand = open_and_plan(soon)
+    results.append({**in_the_hand(soon), "plannedWhenOpened": planned_for_the_hand})
 
     out = {
         "what": "ci/alarms.py on a GitHub Actions emulator",
@@ -272,6 +315,7 @@ def main():
     bad = [r["scenario"] for r in results if not (r["soundStarted"] and r.get("pageOverLockScreen", r.get("pageWhenAppOpened")) and r["stoppedAfterPress"])]
     bad += [r["scenario"] + " (the note has no medicine)" for r in results if r.get("noteCarriesTheMedicine") is False]
     bad += [r["scenario"] + " (the phone never dozed)" for r in results if r.get("deviceIdleState", "IDLE") != "IDLE"]
+    bad += [r["scenario"] + " (no ring was planned)" for r in results if not r.get("plannedWhenOpened", True)]
     if bad:
         sys.exit(f"failed: {', '.join(bad)}")
 

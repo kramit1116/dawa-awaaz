@@ -10,8 +10,11 @@
 - App decisions beyond the design: the sound is owned by the service alone (the page only shows); with several medicines
   the "by mistake" button stays 4 seconds before the next one, not 10; the day page turns at 4 a.m.
 - Review fixes (2026-12-24): findings 1-10, 12 and 13 are fixed, each with a test in `session/`. Finding 11 and the emulator half of 5
-  (a fifth ring, unlocked with another app open, pictures `shots/unlocked-*.png`) need one `claude/ci` push after 00:00 UTC on 25 December:
-  `git push origin claude/build:claude/ci`. Green (also look at the two pictures and update `results/alarms.json`), then `done dawa-awaaz recheck`.
+  (a fifth ring, unlocked with another app open, pictures `shots/unlocked-*.png`) wait for a green CI run. Run 51695784752: the four locked
+  rings green; in the fifth no ring had come by the time the app was opened, and opening it started one. Probable cause, not proven: the
+  script reopened the app behind a locked or dark screen, so it never planned the ring (the same household planned it correctly in a
+  session test). `ci/alarms.py` now wakes the screen, checks the plan, and prints why if silent. Third push of 2026-12-25 sent.
+  Green (look at the two pictures where they can be downloaded, update `results/alarms.json`), then `done dawa-awaaz recheck`.
 - Known: a time changed by the family re-plans, so rings of the old plan that had not yet been judged are forgotten.
 - Known: PdfDocument does not work under Robolectric, so the PDF is checked only on the emulator. A voice note that is
   not WAV is decoded by the phone and has not been tried on any device.
