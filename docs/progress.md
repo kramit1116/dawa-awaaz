@@ -15,6 +15,11 @@
   script reopened the app behind a locked or dark screen, so it never planned the ring (the same household planned it correctly in a
   session test). `ci/alarms.py` now wakes the screen, checks the plan, and prints why if silent. Third push of 2026-12-25 sent.
   Green (look at the two pictures where they can be downloaded, update `results/alarms.json`), then `done dawa-awaaz recheck`.
+- Run 51701077070 (third of 2026-12-25): locked, deep Doze and Do Not Disturb green. The ring after a restart sounded but its
+  page did not come: the lock screen was lit with the shade down, and the script, unlike for the other rings, had not put the
+  screen to sleep. The unlock that followed failed too, so the fifth ring never ran. `ci/alarms.py` now sleeps the screen
+  before that ring and checks that the unlock took. Not yet run: push `claude/build:claude/ci` on 2026-12-26 or later.
+  Until then finding 11 and the emulator half of 5 stay unproven.
 - Known: a time changed by the family re-plans, so rings of the old plan that had not yet been judged are forgotten.
 - Known: PdfDocument does not work under Robolectric, so the PDF is checked only on the emulator. A voice note that is
   not WAV is decoded by the phone and has not been tried on any device.

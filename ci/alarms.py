@@ -85,11 +85,18 @@ def shot(name):
 
 
 def unlock():
-    """Type the PIN. Sleep, wake and swipe first, so that the keypad is what is on the screen."""
-    shell("input keyevent WAKEUP; wm dismiss-keyguard")
-    time.sleep(2)
-    shell("input text 1234; input keyevent ENTER")
-    time.sleep(8)
+    """
+    Type the PIN, and see that it took. A restarted phone can sit with its notification shade pulled down,
+    where typed keys go nowhere, so close that first.
+    """
+    for _ in range(3):
+        shell("input keyevent WAKEUP; cmd statusbar collapse; wm dismiss-keyguard")
+        time.sleep(3)
+        shell("input text 1234; input keyevent ENTER")
+        time.sleep(8)
+        if "isKeyguardShowing=true" not in screen_state():
+            return
+    print("still locked;", screen_state())
 
 
 def screen_state():
@@ -289,6 +296,9 @@ def main():
     time.sleep(20)
     locked = shell("dumpsys activity | grep -m1 -E 'RUNNING_LOCKED|RUNNING_UNLOCKED|mUserUnlocked'")
     unlocked_state = shell("am get-started-user-state 0").strip()
+    # A phone nobody is holding has a dark screen, as for the other rings. With the lock screen lit, Android
+    # shows the note instead of opening our page.
+    shell("cmd statusbar collapse; input keyevent SLEEP")
     results.append({**ring("restart-not-unlocked", times["NIGHT"]), "userState": unlocked_state or locked.strip()})
 
     # A second medicine, at a new night time, for the one ring with the phone in the hand.
