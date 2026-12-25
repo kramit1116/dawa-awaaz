@@ -56,12 +56,15 @@ class FamilyActivity : Gated() {
     private var listening: Caller? = null
     private var heard = ""
     private var shown = YearMonth.now()
+    /** Asked about themselves on the way to the first medicine: carry on to it afterwards. */
+    private var toFirst = false
 
     override fun onCreate(state: Bundle?) {
         store = Store(this)
         shown = YearMonth.from(Clock.now().atZone(Clock.zone()))
         // An old phone may throw this screen away while the camera is open: come back where we were.
         page = state?.getString("page") ?: "home"
+        toFirst = state?.getBoolean("toFirst") == true
         state?.getBundle("draft")?.let { draft = draftOf(it) }
         super.onCreate(state)
         if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) { goBack() }
@@ -71,6 +74,7 @@ class FamilyActivity : Gated() {
         typed?.invoke()
         super.onSaveInstanceState(out)
         out.putString("page", page)
+        out.putBoolean("toFirst", toFirst)
         out.putBundle("draft", bundle(draft))
     }
 
@@ -143,6 +147,7 @@ class FamilyActivity : Gated() {
     // ---- home ----
     fun home() {
         page = "home"
+        typed = null
         w = words(this)
         val family = store.family()
         val plan = store.plan()
@@ -150,8 +155,13 @@ class FamilyActivity : Gated() {
         if (Health.broken(this) && plan.medicines.isNotEmpty()) {
             page.addView(button(w.broken + " " + w.health, 20, Look.BROKEN, Look.PAPER, border = Look.BROKEN) { health() }.lay(params(top = dp(12))))
         }
+        toFirst = false
         if (plan.medicines.isEmpty()) page.addView(say(w.aboutText.substringBefore("\n")).lay(params(top = dp(12))))
-        else page.addView(say(lastChecked()).lay(params(top = dp(12))))
+        else {
+            page.addView(say(lastChecked()).lay(params(top = dp(12))))
+            lastCame()?.let { page.addView(say(it).lay(params(top = dp(6)))) }
+            if (family.phone.isBlank()) page.addView(button(w.noPhone, 20, 0, Look.BROKEN, height = 52) { you() }.lay(params(top = dp(12))))
+        }
         page.addView(say(w.medicines, 22).lay(params(top = dp(16))))
         for (m in plan.medicines) {
             page.addView(medicineRow(store, m) { edit(m) }.lay(params(top = dp(8))))
@@ -159,7 +169,7 @@ class FamilyActivity : Gated() {
                 page.addView(say(w.daysLeft(days)).lay(params(top = dp(4))))
             }
         }
-        page.addView(main("+ " + w.addMedicine) { edit(null) }.apply { id = ID_ADD }.lay(params(top = dp(12))))
+        page.addView(main("+ " + w.addMedicine) { add() }.apply { id = ID_ADD }.lay(params(top = dp(12))))
         val items = listOf(
             w.aboutYou to { you() },
             (if (family.trialDone) "✓ " + w.trialTitle else w.trialTitle) to { trial() },
@@ -183,9 +193,29 @@ class FamilyActivity : Gated() {
         return w.lastChecked(w.date(now.toLocalDate()), now.toLocalTime(), !Health.broken(this))
     }
 
+    /** When a ring last came: easier to believe than a list of permissions. */
+    private fun lastCame(): String? {
+        val status = store.status
+        if (!status.has("lastRingAt")) return null
+        val t = java.time.Instant.ofEpochMilli(status.getLong("lastRingAt")).atZone(Clock.zone())
+        return w.cameAt(if (t.toLocalDate() == today()) null else w.date(t.toLocalDate()), t.toLocalTime())
+    }
+
+    /** The first medicine is preceded by who is speaking: a name, a number to phone, a face. */
+    private fun add() {
+        val family = store.family()
+        if (store.plan().medicines.isEmpty() && family.name.isBlank() && family.phone.isBlank()) {
+            toFirst = true
+            you()
+        } else {
+            edit(null)
+        }
+    }
+
     // ---- about you ----
     private fun you() {
         page = "you"
+        typed = null
         val family = store.family()
         val view = page(w.aboutYou)
         view.addView(say(w.yourName).lay(params(top = dp(14))))
@@ -194,12 +224,17 @@ class FamilyActivity : Gated() {
         view.addView(say(w.yourPhone).lay(params(top = dp(14))))
         val phone = field(family.phone, w.yourPhone, InputType.TYPE_CLASS_PHONE)
         view.addView(phone.lay(params(top = dp(4))))
+        view.addView(say(w.theirName).lay(params(top = dp(14))))
+        val called = field(family.called, w.theirNameHint, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS)
+        view.addView(called.lay(params(top = dp(4))))
         view.addView(say(w.yourFace).lay(params(top = dp(14))))
         if (store.face.exists()) view.addView(FaceView(this, bitmap(store.face, 400)).lay(params(dp(96), dp(96), top = dp(6))))
-        fun keep() = store.save(store.family().copy(name = name.text.toString().trim().take(24), phone = w.plainDigits(phone.text.toString()).filter { it.isDigit() || it == '+' }.take(16)))
+        fun keep() = store.save(store.family().copy(name = name.text.toString().trim().take(24), phone = w.plainDigits(phone.text.toString()).filter { it.isDigit() || it == '+' }.take(16), called = called.text.toString().trim().take(16)))
         view.addView(plain(w.takePhoto) { keep(); camera(ASK_FACE_CAMERA) }.lay(params(top = dp(8))))
         view.addView(plain(w.choosePhoto) { keep(); gallery(ASK_FACE_PICK) }.lay(params(top = dp(8))))
-        view.addView(main(w.save) { keep(); home() }.apply { id = ID_NEXT }.lay(params(top = dp(20))))
+        // What has been typed survives the camera and a turn of the phone.
+        typed = { keep() }
+        view.addView(main(if (toFirst) w.next else w.save) { keep(); typed = null; if (toFirst) { toFirst = false; edit(null) } else home() }.apply { id = ID_NEXT }.lay(params(top = dp(20))))
         show(view)
     }
 
@@ -332,7 +367,7 @@ class FamilyActivity : Gated() {
     }
 
     private fun voicePage(): LinearLayout = page(w.voiceTitle).apply {
-        addView(text(w.voiceLine(draft.words, draft.meal), 28, bold = true).lay(params(top = dp(14))))
+        addView(text(w.voiceLine(draft.words, draft.meal, store.family().called), 28, bold = true).lay(params(top = dp(14))))
         val recording = recorder != null
         addView(
             main(if (recording) w.stopRecording else w.record) { if (recording) recorder?.stop() else record() }
@@ -523,6 +558,11 @@ class FamilyActivity : Gated() {
         val view = page(w.trialTitle)
         val armed = store.status.optBoolean("trialArmed")
         view.addView(say(if (family.trialDone) w.trialDone else w.trialNotDone, 22).lay(params(top = dp(12))))
+        val status = store.status
+        if (family.trialDone && status.has("trialAt")) {
+            val at = java.time.Instant.ofEpochMilli(status.getLong("trialAt")).atZone(Clock.zone()).toLocalTime()
+            view.addView(text(w.trialRang(at, status.optBoolean("trialLocked"), status.optBoolean("trialVoice")), 26, Look.TAKEN, bold = true).lay(params(top = dp(12))))
+        }
         view.addView(say(w.trialText).lay(params(top = dp(12))))
         if (armed) view.addView(say(w.trialWaiting, 22).lay(params(top = dp(12))))
         view.addView(

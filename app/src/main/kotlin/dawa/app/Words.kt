@@ -20,7 +20,7 @@ class Words(val hi: Boolean) {
     val mistakeAsk get() = p("क्या यह ग़लती से दब गया था?", "Was that pressed by mistake?")
     val yesMistake get() = p("हाँ, ग़लती से", "Yes, by mistake")
     val noKeep get() = p("नहीं, ले ली है", "No, I took it")
-    val remainingLabel get() = p("अभी बाक़ी", "Still to take")
+    val remainingLabel get() = p("अभी लेनी है", "Still to take")
     val lateTitle get() = p("देर हो गई है। पहले घर वालों या डॉक्टर से पूछिए।", "It is late. Ask your family or the doctor first.")
     fun lateTitle(name: String) = if (name.isBlank()) lateTitle else p("देर हो गई है। पहले $name या डॉक्टर से पूछिए।", "It is late. Ask $name or the doctor first.")
     fun call(name: String) = if (name.isBlank()) p("घर पर फ़ोन करें", "Phone home") else p("$name को फ़ोन करें", "Phone $name")
@@ -137,11 +137,15 @@ class Words(val hi: Boolean) {
     val warnBefore get() = p("ख़त्म होने से कितने दिन पहले बताएँ?", "Say how many days before they run out?")
     fun days(n: Int) = p("$n दिन", "$n days")
     val voiceTitle get() = p("अपनी आवाज़ में बोलिए", "Say it in your own voice")
-    fun voiceLine(words: String, meal: Meal) = if (hi) {
-        "“दादी, $words${if (meal == Meal.ANY) "" else ", " + meal(meal)}।”"
+    /** `called` is what the family calls the person the phone is for: Dadi unless they say otherwise. */
+    fun voiceLine(words: String, meal: Meal, called: String = "") = if (hi) {
+        "“${called.ifBlank { "दादी" }}, $words${if (meal == Meal.ANY) "" else ", " + meal(meal)}।”"
     } else {
-        "“Dadi, $words${if (meal == Meal.ANY) "" else ", " + meal(meal).lowercase()}.”"
+        "“${called.ifBlank { "Dadi" }}, $words${if (meal == Meal.ANY) "" else ", " + meal(meal).lowercase()}.”"
     }
+    val theirName get() = p("आप उन्हें क्या कहकर बुलाते हैं? (दादी, नानी, बाबा, अम्मा…)", "What do you call them? (Dadi, Nani, Baba, Amma…)")
+    val theirNameHint get() = p("दादी", "Dadi")
+    val noPhone get() = p("अपना फ़ोन नंबर जोड़िए: उसके बिना ‘फ़ोन करें’ वाला बटन किसी को नहीं लगेगा।", "Add your phone number: without it the Phone button calls nobody.")
     val record get() = p("रिकॉर्ड करें", "Record")
     val stopRecording get() = p("रोकें", "Stop")
     val listen get() = p("सुनें, जैसी घंटी में लगेगी", "Hear it as it will ring")
@@ -164,6 +168,19 @@ class Words(val hi: Boolean) {
     val trialStart get() = p("घंटी लगाएँ", "Set the trial ring")
     val trialWaiting get() = p("घंटी लग गई। अब फ़ोन लॉक करें।", "The ring is set. Now lock the phone.")
     val trialDone get() = p("आज़माइश हो गई: घंटी बजी और दबाई गई।", "Tried: it rang and was answered.")
+    fun trialRang(time: LocalTime, locked: Boolean, voice: Boolean): String {
+        val how = if (hi) {
+            (if (locked) " लॉक स्क्रीन के ऊपर," else "") + if (voice) " आपकी आवाज़ में।" else "।"
+        } else {
+            (if (locked) ", over the lock" else "") + (if (voice) ", in your voice" else "") + "."
+        }
+        return p("${at(time)} घंटी बजी,$how", "It rang at ${clock(time)}$how")
+    }
+    fun cameAt(day: String?, time: LocalTime) = p(
+        "पिछली घंटी ${day ?: "आज"} ${at(time)} आई थी।",
+        "The last ring came ${day?.let { "on $it" } ?: "today"} at ${clock(time)}.",
+    )
+    val askDoctor get() = p("डॉक्टर साहब, क्या इस महीने की दवाएँ ठीक चल रही हैं?", "Doctor, is this month's medicine going as it should?")
     val trialNotDone get() = p("अभी आज़माया नहीं गया है।", "Not tried yet.")
     val restartText get() = p("अब फ़ोन बंद करके चालू करें और लॉक खोले बिना फिर 2 मिनट रुकें।", "Now restart the phone and, without unlocking it, wait two minutes again.")
     fun makerText(maker: String) = p("$maker फ़ोन ऐप बंद कर सकते हैं। ऐप की सेटिंग में ‘ऑटोस्टार्ट’ चालू करें और बैटरी पर ‘कोई रोक नहीं’ चुनें।", "$maker phones can stop apps. In this app's settings turn on Autostart and set Battery to No restrictions.")

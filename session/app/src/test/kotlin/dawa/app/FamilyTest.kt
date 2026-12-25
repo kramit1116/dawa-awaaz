@@ -89,7 +89,15 @@ class FamilyTest {
             }
             val l = if (hindi) "hi" else "en"
             a.shot("family-home-empty-$l")
+            // Before the first medicine: who is speaking, and what they call the person it is for.
             a.view(FamilyActivity.ID_ADD)!!.performClick()
+            val boxes = a.root().all().filterIsInstance<EditText>()
+            boxes[0].setText(if (hindi) "रिंकू" else "Rinku")
+            boxes[1].setText("9800000000")
+            boxes[2].setText(if (hindi) "नानी" else "Nani")
+            a.shot("step-you-$l")
+            a.view(FamilyActivity.ID_NEXT)!!.performClick()
+            assertEquals("9800000000", store.family().phone)
             a.shot("step-photo-$l")
             a.view(FamilyActivity.ID_NEXT)!!.performClick()
             assertTrue("no photo, no next page", a.words().any { it == Words(hindi).photoTitle })
@@ -108,6 +116,7 @@ class FamilyTest {
             (a.view(FamilyActivity.ID_STOCK) as EditText).setText("10.5")
             a.view(FamilyActivity.ID_NEXT)!!.performClick()
             a.shot("step-voice-$l")
+            assertTrue(a.words().any { it.startsWith(if (hindi) "“नानी," else "“Nani,") })
             a.view(FamilyActivity.ID_NEXT)!!.performClick()
 
             val m = store.plan().medicines.single()

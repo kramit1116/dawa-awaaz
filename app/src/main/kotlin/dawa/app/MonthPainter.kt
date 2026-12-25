@@ -61,38 +61,47 @@ class MonthPainter(private val context: Context, private val month: YearMonth) {
     fun draw(c: Canvas) {
         c.drawColor(Color.WHITE)
         val margin = 28f
-        c.drawText("${w.appName} · ${w.month(month)}", margin, 48f, ink(20f, bold = true))
-        val names = 118f
+        c.drawText("${w.appName} · ${w.month(month)}", margin, 46f, ink(20f, bold = true))
+        // Whose page it is and which days, then the one question to ask across the desk.
+        val called = store.family().called
+        val days = "${w.date(month.atDay(1))} – ${w.date(month.atEndOfMonth())} ${month.year}"
+        c.drawText(if (called.isBlank()) days else "$called · $days", margin, 66f, ink(12f, bold = true))
+        c.drawText(w.askDoctor, margin, 84f, ink(11f))
+        val names = 140f
+        val times = 48f
         val left = margin + names
         val step = (WIDTH - margin - left) / month.lengthOfMonth()
-        var y = 82f
+        var y = 106f
         for (d in 1..month.lengthOfMonth()) {
             val p = ink(7f).also { it.textAlign = Paint.Align.CENTER }
             c.drawText("$d", left + (d - 0.5f) * step, y, p)
         }
         y += 8f
-        // Twenty-eight points a row; a long list of medicines packs closer so that it still fits.
-        val high = minOf(30f, 620f / maxOf(1, rows.size))
+        // Rows take the room there is, and a long list packs closer so that it still fits.
+        val high = minOf(46f, 590f / maxOf(1, rows.size))
         val small = high < 24f
-        for (r in rows) {
-            val m = plan.medicine(r.medicine) ?: continue
-            c.drawLine(margin, y, WIDTH - margin, y, line(Color.LTGRAY, 0.6f))
+        // A medicine's name is written once, beside all its times of day.
+        for ((id, mine) in rows.groupBy { it.medicine }) {
+            val m = plan.medicine(id) ?: continue
+            c.drawLine(margin, y, WIDTH - margin, y, line(Color.GRAY, 0.9f))
             val name = ink(if (small) 8f else 10f, bold = true)
-            val under = ink(if (small) 6.5f else 8f)
-            // A long name takes a second line: the doctor must be able to tell them apart.
-            val lines = wrap(m.words, name, names - 6)
-            val second = if (lines.size > 1) TextUtils.ellipsize(lines.drop(1).joinToString(" "), name, names - 6, TextUtils.TruncateAt.END).toString() else null
-            val when_ = "${w.slot(r.slot)} · ${w.fraction(m.quartersPerDose)}"
-            if (second == null) {
-                c.drawText(lines.first(), margin, y + high * 0.45f, name)
-                c.drawText(when_, margin, y + high * 0.85f, under)
-            } else {
-                c.drawText(lines.first(), margin, y + high * 0.34f, name)
-                c.drawText(second, margin, y + high * 0.66f, name)
-                c.drawText(when_, margin, y + high * 0.96f, under)
+            val under = ink(if (small) 7f else 8.5f).also { it.textAlign = Paint.Align.RIGHT }
+            val width = names - times - 4
+            val pitch = name.textSize * 1.35f
+            val room = maxOf(1, ((mine.size * high - 4) / pitch).toInt())
+            val lines = wrap(m.words, name, width)
+            val shown = if (lines.size <= room) lines else lines.take(room - 1) + TextUtils.ellipsize(lines.drop(room - 1).joinToString(" "), name, width, TextUtils.TruncateAt.END).toString()
+            var ny = y + maxOf(name.textSize + 2, (minOf(mine.size * high, high) + name.textSize) / 2 - (shown.size - 1) * pitch / 2)
+            for (part in shown) {
+                c.drawText(part, margin, ny, name)
+                ny += pitch
             }
-            r.marks.forEachIndexed { i, k -> mark(c, k, left + (i + 0.5f) * step, y + high / 2, minOf(step - 2.5f, high * 0.5f)) }
-            y += high
+            mine.forEachIndexed { n, r ->
+                if (n > 0) c.drawLine(left - times, y, WIDTH - margin, y, line(Color.LTGRAY, 0.6f))
+                c.drawText("${w.slot(r.slot)} · ${w.fraction(m.quartersPerDose)}", left - 5, y + high / 2 + under.textSize * 0.35f, under)
+                r.marks.forEachIndexed { i, k -> mark(c, k, left + (i + 0.5f) * step, y + high / 2, minOf(step - 2.5f, high * 0.5f)) }
+                y += high
+            }
         }
         c.drawLine(margin, y, WIDTH - margin, y, line(Color.LTGRAY, 0.6f))
         y += 24f

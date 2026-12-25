@@ -21,7 +21,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 /** Who set this phone up. */
-data class Family(val name: String = "", val phone: String = "", val hindi: Boolean = true, val volume: Int = 85, val trialDone: Boolean = false)
+data class Family(val name: String = "", val phone: String = "", val hindi: Boolean = true, val volume: Int = 85, val trialDone: Boolean = false, val called: String = "")
 
 /**
  * Everything the app knows, as files in device-protected storage, so that it can ring after a restart,
@@ -84,13 +84,13 @@ class Store(val dir: File) {
 
     fun family(): Family {
         val o = read("plan.json")?.optJSONObject("family") ?: return Family()
-        return Family(o.optString("name"), o.optString("phone"), o.optBoolean("hindi", true), o.optInt("volume", 85), o.optBoolean("trialDone"))
+        return Family(o.optString("name"), o.optString("phone"), o.optBoolean("hindi", true), o.optInt("volume", 85), o.optBoolean("trialDone"), o.optString("called"))
     }
 
     fun save(plan: Plan, family: Family = family()) {
         val o = JSONObject()
         o.put("version", 1)
-        o.put("family", JSONObject().put("name", family.name).put("phone", family.phone).put("hindi", family.hindi).put("volume", family.volume).put("trialDone", family.trialDone))
+        o.put("family", JSONObject().put("name", family.name).put("phone", family.phone).put("hindi", family.hindi).put("volume", family.volume).put("trialDone", family.trialDone).put("called", family.called))
         o.put("times", JSONObject().also { t -> plan.times.forEach { (slot, time) -> t.put(slot.name, time.toString()) } })
         o.put("medicines", JSONArray().also { a -> plan.medicines.forEach { a.put(json(it)) } })
         write(planFile, o.toString(1))
