@@ -242,10 +242,16 @@ def in_the_hand(at):
             heard = device_now()
         else:
             time.sleep(1)
-    time.sleep(2)
+    # Look for the note for less than the ten seconds Android may hold a service's note back: a note that
+    # is late leaves the phone singing with nothing to press.
+    words = ("सफ़ेद वाली", "अनलॉक वाली")
+    note, noted = "", None
+    while heard is not None and noted is None and device_now() <= heard + timedelta(seconds=6):
+        # The whole listing: the words of a note with a large picture come long after the line that names the app.
+        note = shell("dumpsys notification --noredact")
+        if any(w in note for w in words):
+            noted = max(0, int((device_now() - heard).total_seconds()))
     shot("unlocked-another-app")
-    # The whole listing: the words of a note with a large picture come long after the line that names the app.
-    note = shell("dumpsys notification --noredact")
     if heard is None:
         why_silent()
     # Whoever cannot read hears the voice and opens the app: the green button has to be there.
@@ -261,13 +267,17 @@ def in_the_hand(at):
         print("on the screen:", re.findall(r'(?:text|package)="([^"]+)"', screen_xml())[:40])
         print(shell("dumpsys window | grep -E 'mCurrentFocus'; dumpsys activity activities | grep -E 'ResumedActivity|ActivityRecord.*dawa' | head"))
         print(shell("logcat -d | grep -E 'ActivityTaskManager.*dawa|AndroidRuntime|dawa:' | tail -30"))
-    if not any(words in note for words in ("सफ़ेद वाली", "अनलॉक वाली")):
-        print("\n".join(line for line in note.splitlines() if re.search(r"pkg=|android\.(title|text)|channel=", line))[-3000:])
+    if noted is None:
+        ours = [i for i, line in enumerate(note.splitlines()) if f"pkg={PKG}" in line]
+        print("notes of ours:", len(ours))
+        for i in ours[:3]:
+            print("\n".join(line[:300] for line in note.splitlines()[i : i + 40]))
     result = {
         "scenario": "unlocked-another-app",
         "soundStarted": heard is not None,
         # Two medicines ring together; the note shows the first of them.
-        "noteCarriesTheMedicine": any(words in note for words in ("सफ़ेद वाली", "अनलॉक वाली")),
+        "noteCarriesTheMedicine": noted is not None,
+        "secondsUntilNoteSeen": noted,
         "pageWhenAppOpened": page is not None,
         "stoppedAfterPress": False,
     }

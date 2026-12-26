@@ -166,6 +166,9 @@ class RingService : Service() {
                 .setContentIntent(open)
                 .setFullScreenIntent(open, true)
                 .setOngoing(ongoing)
+            // Android 12 and later hold a service's note back for some seconds unless asked not to: in the
+            // hand, that is a phone that sings with nothing to look at or press.
+            if (Build.VERSION.SDK_INT >= 31) builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
             if (picture != null) builder.setLargeIcon(picture).setStyle(Notification.BigPictureStyle().bigPicture(picture))
             // With nobody to stop it, the system's ring is taken away after its minute.
             if (channel == LOUD && !ongoing) builder.setTimeoutAfter(MINUTE_MS)

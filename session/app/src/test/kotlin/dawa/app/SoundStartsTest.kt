@@ -1,5 +1,6 @@
 package dawa.app
 
+import android.app.Notification
 import android.app.NotificationManager
 import android.content.Intent
 import org.junit.Assert.assertEquals
@@ -44,5 +45,12 @@ class SoundStartsTest {
     @Test fun onAPhoneWithALargeAudioBuffer() {
         ShadowAudioTrack.setMinBufferSize(48_000)
         assertEquals(RingService.QUIET, channel())
+    }
+
+    /** In the hand, the note is all there is to see: Android must not hold it back while the phone sings. */
+    @Test fun theNoteIsShownAsSoonAsTheRingBegins() {
+        val note = RingService.notification(app, RingService.QUIET, trial = false, ongoing = true, medicine = "white")
+        val behaviour = Notification::class.java.getDeclaredField("mFgsDeferBehavior").apply { isAccessible = true }
+        assertEquals(Notification.FOREGROUND_SERVICE_IMMEDIATE, behaviour.getInt(note))
     }
 }

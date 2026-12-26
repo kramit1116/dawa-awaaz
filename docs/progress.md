@@ -30,6 +30,12 @@
   2 (the day page says the present time of day by itself, unless a screen reader is on; a loudspeaker on each band),
   3, 4, 5, 6, 7, 8, 9, 10. Tests in `ExperienceTest` and `FamilyTest`; pictures looked at. Not yet built by the real
   Android build or lint: the next CI run does that. Speech and screen brightness are untried on any device.
+- Run 51883051189 (third of 2026-12-26, `3a1985c`): the four locked rings green. In the fifth (phone in hand) the sound
+  came and the app, once opened, showed the page and stopped it, but no note with the medicine was seen 2 seconds after
+  the sound. Cause: Android 12 and later hold a foreground service's note back about 10 seconds. Fixed afterwards with
+  `FOREGROUND_SERVICE_IMMEDIATE` (test in `SoundStartsTest`); `ci/alarms.py` now waits at most 6 seconds for the note.
+  Owed: push `claude/build:claude/ci` on 2026-12-27 or later, read the fifth ring, and copy the printed JSON into
+  `results/alarms.json`. That the delay was the cause is not proven until then.
 - Known: a time changed by the family re-plans, so rings of the old plan that had not yet been judged are forgotten.
 - Known: PdfDocument does not work under Robolectric, so the PDF is checked only on the emulator. A voice note that is
   not WAV is decoded by the phone and has not been tried on any device.
