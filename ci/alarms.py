@@ -1,9 +1,10 @@
 """Does it ring? Run against an emulator with the debug APK installed:  python3 ci/alarms.py
 
-A fifth ring comes with the phone unlocked and another app open. Four rings, all over a PIN-locked screen: ordinary, in deep Doze, under Do Not Disturb, and after a
+Four rings, all over a PIN-locked screen: ordinary, in deep Doze, under Do Not Disturb, and after a
 restart that nobody has unlocked. For each: did our alarm sound start, did the page come up, did a
 press on the green button stop it, how late was it, and how long after the alarm's minute the page was
-seen (a software emulator, just restarted, can take many seconds to draw it). Writes results/alarms.json.
+seen (a software emulator, just restarted, can take many seconds to draw it). A fifth ring comes with the
+phone unlocked and another app open. Writes results/alarms.json.
 """
 
 import json
@@ -118,16 +119,18 @@ def open_and_plan(at):
     Open the app, as the family does after a change, and see that it planned the ring. An activity started
     behind a dark or locked screen never comes to the front, and so plans nothing.
     """
-    shell("input keyevent WAKEUP; wm dismiss-keyguard")
-    time.sleep(3)
-    if "isKeyguardShowing=true" in screen_state():
-        unlock()
-    print(shell(f"am start -W -n {PKG}/dawa.app.MainActivity", check=True))
-    for _ in range(10):
-        if planned_at(at):
-            return True
-        time.sleep(2)
-    print("no ring planned;", screen_state())
+    for attempt in range(3):
+        shell("input keyevent WAKEUP; wm dismiss-keyguard")
+        time.sleep(3)
+        if "isKeyguardShowing=true" in screen_state():
+            unlock()
+        print(shell(f"am start -W -n {PKG}/dawa.app.MainActivity", check=True))
+        for _ in range(10):
+            if planned_at(at):
+                return True
+            time.sleep(2)
+        print(f"no ring planned after try {attempt + 1};", screen_state())
+        shell("input keyevent HOME")
     return False
 
 
@@ -302,10 +305,11 @@ def main():
     results.append({**ring("restart-not-unlocked", times["NIGHT"]), "userState": unlocked_state or locked.strip()})
 
     # A second medicine, at a new night time, for the one ring with the phone in the hand.
-    soon = device_now().replace(second=0) + timedelta(minutes=3)
+    soon = device_now().replace(second=0) + timedelta(minutes=4)
     plan["times"]["NIGHT"] = f"{soon:%H:%M}"
     plan["medicines"].append({**plan["medicines"][0], "id": "pink", "words": "अनलॉक वाली", "slots": ["NIGHT"]})
-    shell(f"am force-stop {PKG}")
+    # No force-stop first: a slow emulator can take most of a minute to end the old process, and the app
+    # opened meanwhile is closed again before it has run. The app reads the plan afresh each time anyway.
     put("plan.json", json.dumps(plan, ensure_ascii=False).encode())
     put("media/pink.jpg", Path("ci/strip.jpg").read_bytes())
     planned_for_the_hand = open_and_plan(soon)
