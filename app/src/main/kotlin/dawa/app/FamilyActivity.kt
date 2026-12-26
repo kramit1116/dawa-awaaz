@@ -526,9 +526,12 @@ class FamilyActivity : Gated() {
         draftPhoto.takeIf { it.exists() }?.copyTo(store.photo(d.id), overwrite = true)
         if (draftVoice.exists()) {
             val saved = store.voice(d.id)
-            // Recorded over: the one before is kept.
-            if (saved.exists() && !saved.readBytes().contentEquals(draftVoice.readBytes())) store.putAway(d.id, saved)
-            draftVoice.copyTo(saved, overwrite = true)
+            // An unchanged voice is left alone: its date is how one is told from another.
+            if (!saved.exists() || !saved.readBytes().contentEquals(draftVoice.readBytes())) {
+                // Recorded over: the one before is kept.
+                if (saved.exists()) store.putAway(d.id, saved)
+                draftVoice.copyTo(saved, overwrite = true)
+            }
         }
         draftPhoto.delete()
         draftVoice.delete()

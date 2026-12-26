@@ -100,6 +100,29 @@ class AlwaysRingsTest {
         assertTrue(Store(app).doses(came = false).keys.any { "2027-01-07" in it })
     }
 
+    /** Two restarts since we last ran: the phone was up in between, and nothing rang. */
+    @Test fun aShutdownNoteDoesNotExcuseTwoRestarts() {
+        Alarms.wake(app)
+        Now.set("06:30")
+        Alarms.shuttingDown(app)
+        boots++
+        restart("10:00", "2027-01-09")
+        assertTrue(Store(app).status.has("missedAt"))
+        assertTrue(Store(app).doses(came = false).keys.any { "2027-01-07" in it })
+    }
+
+    @Test fun aShutdownNoteDoesNotExcuseTwoRestartsWhenNoBootMessageCame() {
+        Alarms.wake(app)
+        Now.set("06:30")
+        Alarms.shuttingDown(app)
+        clearAlarms()
+        Now.wall("10:00", "2027-01-09")
+        boots += 2
+        android.provider.Settings.Global.putInt(app.contentResolver, android.provider.Settings.Global.BOOT_COUNT, boots)
+        Alarms.wake(app)
+        assertTrue(Store(app).status.has("missedAt"))
+    }
+
     @Test fun aShutdownThatNeverHappenedIsForgotten() {
         Alarms.wake(app)
         Now.set("06:30")

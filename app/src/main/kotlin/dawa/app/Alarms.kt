@@ -136,11 +136,14 @@ object Alarms {
     fun shuttingDown(context: Context) = Store(context).update { put("shutdown", Clock.now().toEpochMilli()) }
 
     /** The stretch from the last sign of life to the restart. */
-    private fun writeStretch(store: Store, boot: Instant) {
+    private fun writeStretch(context: Context, store: Store, boot: Instant) {
         val status = store.status
         if (!status.has("alive")) return
         val alive = Instant.ofEpochMilli(status.getLong("alive"))
-        val down = if (status.has("shutdown")) Instant.ofEpochMilli(status.getLong("shutdown")).coerceAtLeast(alive) else null
+        // More than one restart since we last ran: the phone was up in between and said nothing, so
+        // the note of one shutdown cannot answer for the whole stretch.
+        val oneRestart = !status.has("aliveBoot") || bootCount(context) - status.optInt("aliveBoot") <= 1
+        val down = if (oneRestart && status.has("shutdown")) Instant.ofEpochMilli(status.getLong("shutdown")).coerceAtLeast(alive) else null
         // Up to the shutdown, or to the restart if none was heard, nobody knows why nothing ran.
         val unknown = down ?: boot
         if (alive.isBefore(unknown)) store.add(Event.Off(alive, unknown))
@@ -156,7 +159,7 @@ object Alarms {
         val status = store.status
         if (!status.has("shutdown")) return
         if (status.has("aliveBoot") && status.optInt("aliveBoot") != bootCount(context)) {
-            writeStretch(store, now.minusMillis(SystemClock.elapsedRealtime()))
+            writeStretch(context, store, now.minusMillis(SystemClock.elapsedRealtime()))
         } else if (now.toEpochMilli() - status.getLong("shutdown") < SHUTTING_DOWN_MS) {
             return
         }
@@ -168,7 +171,7 @@ object Alarms {
         val store = Store(context)
         val now = Clock.now()
         val boot = now.minusMillis(SystemClock.elapsedRealtime())
-        writeStretch(store, boot)
+        writeStretch(context, store, boot)
         store.update {
             remove("shutdown")
             put("bootedAt", boot.toEpochMilli())

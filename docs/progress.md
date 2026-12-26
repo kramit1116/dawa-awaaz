@@ -36,6 +36,8 @@
   `FOREGROUND_SERVICE_IMMEDIATE` (test in `SoundStartsTest`); `ci/alarms.py` now waits at most 6 seconds for the note.
   Owed: push `claude/build:claude/ci` on 2026-12-27 or later, read the fifth ring, and copy the printed JSON into
   `results/alarms.json`. That the delay was the cause is not proven until then.
+- Recheck 2 (2026-12-26): G fixed (two restarts since we last ran: the stretch is written as unknown, so its rings
+  count as missed) and H fixed (an unchanged voice keeps its file and date), each with a test. Still owed: F, the CI run.
 - Known: a time changed by the family re-plans, so rings of the old plan that had not yet been judged are forgotten.
 - Known: PdfDocument does not work under Robolectric, so the PDF is checked only on the emulator. A voice note that is
   not WAV is decoded by the phone and has not been tried on any device.

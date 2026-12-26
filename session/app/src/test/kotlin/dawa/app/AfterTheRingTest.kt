@@ -122,6 +122,18 @@ class AfterTheRingTest {
         assertEquals(listOf(2), store.kept())
     }
 
+    @Test fun changingTheMedicineLeavesTheVoiceItsDate() {
+        val store = Store(app)
+        store.voice("white").writeBytes(recording(1))
+        val recorded = instant("2026-03-01", "10:00").toEpochMilli()
+        store.voice("white").setLastModified(recorded)
+        val a = family()
+        a.edit(store.plan().medicine("white"))
+        a.saveDraft()
+        assertEquals(recorded, store.voice("white").lastModified())
+        assertEquals(emptyList<Int>(), store.kept())
+    }
+
     @Test fun putAwayVoicesGoIntoTheBackup() {
         val store = Store(app)
         for (n in 1..2) {
