@@ -134,6 +134,40 @@ def open_and_plan(at):
     return False
 
 
+def settle(limit=180):
+    """
+    Wait for a phone that has just started to stop being busy. On a shared runner the emulator can be so
+    loaded that a ring is measured against the boot and not against the app.
+    """
+    end = time.monotonic() + limit
+    load = None
+    while time.monotonic() < end:
+        found = shell("cat /proc/loadavg").split()
+        load = float(found[0]) if found else None
+        if load is not None and load < 4:
+            break
+        time.sleep(5)
+    print(f"load before the next ring: {load}", flush=True)
+
+
+def press(at):
+    """Press, and wait until the sound stops. A slow emulator can take many seconds over one tap."""
+    shell(f"input tap {at[0]} {at[1]}")
+    end = time.monotonic() + 20
+    while time.monotonic() < end:
+        time.sleep(2)
+        if not sounding():
+            return True
+    print("still sounding after the press;", screen_state())
+    print(shell("logcat -d | grep -E 'dawa:|AndroidRuntime|Input.*dawa|ANR in' | tail -30"))
+    return False
+
+
+def our_stalls():
+    """Android's own record that our app stopped answering. Its dialog is hidden here, so look for it."""
+    return shell(f"logcat -d -b all | grep -E 'ANR in {PKG}'").strip()
+
+
 def why_silent():
     """Everything that could say why a ring did not come."""
     print(screen_state())
@@ -177,10 +211,8 @@ def ring(name, at):
     }
     if page:
         time.sleep(1)
-        shell(f"input tap {page[0]} {page[1]}")
-        time.sleep(3)
+        result["stoppedAfterPress"] = press(page)
         shot(name + "-taken")
-        result["stoppedAfterPress"] = not sounding()
     # The app's own records cannot be read by the shell while the phone is still locked from a restart.
     if name.startswith("restart"):
         unlock()
@@ -229,18 +261,19 @@ def in_the_hand(at):
         print("on the screen:", re.findall(r'(?:text|package)="([^"]+)"', screen_xml())[:40])
         print(shell("dumpsys window | grep -E 'mCurrentFocus'; dumpsys activity activities | grep -E 'ResumedActivity|ActivityRecord.*dawa' | head"))
         print(shell("logcat -d | grep -E 'ActivityTaskManager.*dawa|AndroidRuntime|dawa:' | tail -30"))
+    if not any(words in note for words in ("सफ़ेद वाली", "अनलॉक वाली")):
+        print("\n".join(line for line in note.splitlines() if re.search(r"pkg=|android\.(title|text)|channel=", line))[-3000:])
     result = {
         "scenario": "unlocked-another-app",
         "soundStarted": heard is not None,
-        "noteCarriesTheMedicine": "अनलॉक वाली" in note,
+        # Two medicines ring together; the note shows the first of them.
+        "noteCarriesTheMedicine": any(words in note for words in ("सफ़ेद वाली", "अनलॉक वाली")),
         "pageWhenAppOpened": page is not None,
         "stoppedAfterPress": False,
     }
     if page:
         time.sleep(1)
-        shell(f"input tap {page[0]} {page[1]}")
-        time.sleep(3)
-        result["stoppedAfterPress"] = not sounding()
+        result["stoppedAfterPress"] = press(page)
     print(json.dumps(result, ensure_ascii=False), flush=True)
     return result
 
@@ -250,13 +283,17 @@ def main():
     adb("install", "-r", "-g", sys.argv[1])
     shell(f"appops set {PKG} USE_FULL_SCREEN_INTENT allow")
     shell("settings put system screen_off_timeout 600000")
+    # "System UI isn't responding" is the runner being slow, and its box covers our page. Our own app's
+    # stalls are still looked for, and fail the run.
+    shell("settings put global hide_error_dialogs 1", check=True)
+    settle()
 
     start = device_now().replace(second=0) + timedelta(minutes=1)
     times = {
         "MORNING": start + timedelta(minutes=2),
         "NOON": start + timedelta(minutes=5),
         "EVENING": start + timedelta(minutes=8),
-        "NIGHT": start + timedelta(minutes=13),
+        "NIGHT": start + timedelta(minutes=14),
     }
     plan = {
         "version": 1,
@@ -273,7 +310,7 @@ def main():
     planned = shell(f"dumpsys alarm | grep -c {PKG}").strip()
     shell("locksettings set-pin 1234", check=True)
 
-    results = []
+    results, stalls = [], []
 
     shell("input keyevent HOME; input keyevent SLEEP")
     results.append(ring("locked", times["MORNING"]))
@@ -292,11 +329,12 @@ def main():
     results.append(ring("do-not-disturb", times["EVENING"]))
     shell("cmd notification set_dnd off")
 
+    stalls.append(our_stalls())
     adb("reboot")
     adb("wait-for-device")
     while shell("getprop sys.boot_completed").strip() != "1":
         time.sleep(3)
-    time.sleep(20)
+    settle(120)
     locked = shell("dumpsys activity | grep -m1 -E 'RUNNING_LOCKED|RUNNING_UNLOCKED|mUserUnlocked'")
     unlocked_state = shell("am get-started-user-state 0").strip()
     # A phone nobody is holding has a dark screen, as for the other rings. With the lock screen lit, Android
@@ -315,11 +353,15 @@ def main():
     planned_for_the_hand = open_and_plan(soon)
     results.append({**in_the_hand(soon), "plannedWhenOpened": planned_for_the_hand})
 
+    stalls.append(our_stalls())
+    stalls = [line for found in stalls for line in found.splitlines()]
+
     out = {
         "what": "ci/alarms.py on a GitHub Actions emulator",
         "android": shell("getprop ro.build.version.release").strip(),
         "sdk": shell("getprop ro.build.version.sdk").strip(),
         "alarmLinesAfterOpening": planned,
+        "timesOurAppStoppedAnswering": len(stalls),
         "rings": results,
     }
     Path("results").mkdir(exist_ok=True)
@@ -330,6 +372,8 @@ def main():
     bad += [r["scenario"] + " (the note has no medicine)" for r in results if r.get("noteCarriesTheMedicine") is False]
     bad += [r["scenario"] + " (the phone never dozed)" for r in results if r.get("deviceIdleState", "IDLE") != "IDLE"]
     bad += [r["scenario"] + " (no ring was planned)" for r in results if not r.get("plannedWhenOpened", True)]
+    if stalls:
+        bad.append("our app stopped answering: " + stalls[0])
     if bad:
         sys.exit(f"failed: {', '.join(bad)}")
 

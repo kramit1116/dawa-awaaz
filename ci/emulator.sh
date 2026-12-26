@@ -18,7 +18,7 @@ echo no | "$MANAGER/avdmanager" create avd -f -n test -k "$IMAGE" -d pixel_5
 # The default data partition is larger than the free disk on the runner.
 echo "disk.dataPartition.size=2G" >> "$ANDROID_AVD_HOME/test.avd/config.ini"
 echo "$SDK/platform-tools" >> "$GITHUB_PATH"
-nohup "$SDK/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim -no-snapshot -partition-size 2048 -gpu swiftshader_indirect > emulator.log 2>&1 &
+nohup "$SDK/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim -no-snapshot -partition-size 2048 -memory 3072 -gpu swiftshader_indirect > emulator.log 2>&1 &
 EMULATOR=$!
 # Give up as soon as the emulator dies, and never wait more than ten minutes.
 for _ in $(seq 1 120); do
