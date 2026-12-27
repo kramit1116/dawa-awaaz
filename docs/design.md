@@ -85,7 +85,7 @@ A silent failure is the only real disaster here, so nothing hangs on one thread.
 
 1. **The alarm.** `AlarmManager.setAlarmClock`, for each of the next 8 rings separately with its own intent, not a chain where one lost link ends everything. Permission: `USE_EXACT_ALARM` (13+), which is given at
    install and cannot be taken back, and `SCHEDULE_EXACT_ALARM` up to 12 ([Android guide](https://developer.android.com/training/scheduling/alarms)). Play allows the first only for alarm and calendar
-   apps; whether a medicine alarm counts is for the owner to ask if it ever goes to Play.
+   apps; whether a medicine alarm counts is a question to settle if it ever goes to Play.
 2. **The sound.** (a) A full-screen activity that is visible plays tumbler and voice; (b) a foreground service plays them if the activity cannot come up; (c) the notification channel itself has the tumbler as its sound
    with alarm usage, so the *system* rings even if our own audio is refused. Never two at once: (c) stops when (a) or (b) is heard.
 3. **The watchman.** Each ring is written down when it is planned (about 200 ahead, far more than are set as alarms) and again when it happens. Whenever our code runs (a ring, a restart, the app opened, a silent check once at 4 a.m.) the two lists are compared. A planned ring that
@@ -152,7 +152,7 @@ their medicine: a short search found no controlled study of it.
 
 ## Choices not taken
 
-- **Telling the family over the internet or by SMS when a dose is not answered.** The most useful thing we leave out. It needs a server, or a permission to send SMS that costs money and trust. Put it in `for-people.md` as a question for the owner.
+- **Telling the family over the internet or by SMS when a dose is not answered.** The most useful thing we leave out. It needs a server, or a permission to send SMS that costs money and trust. It is an open question in `for-people.md`.
 - **A swipe or a long press** to stop double presses: shaking hands cannot do it. Removing the button after one press does it better.
 - **Recognising the medicine from the photo**: a wrong answer here is dangerous.
 - **A synthetic copy of the voice**: she should hear a person who sat down and said it.

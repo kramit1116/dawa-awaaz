@@ -32,7 +32,7 @@ All words are in `app/src/main/kotlin/dawa/app/Words.kt`. Please read these alou
 - गोली is used for every tablet or capsule. Syrups and injections have no word or picture yet.
 - ‘परेशान न करें’, ‘ज़बरदस्ती बंद’, ‘ऑटोस्टार्ट’: do these match what the phone's own settings say?
 
-## Questions for the owner
+## Open questions
 
 - Should the family be told when a dose is not answered? It needs a server or SMS, so it was left out.
 - If it ever goes to Google Play: does a medicine reminder count as an alarm app for the `USE_EXACT_ALARM` permission?
