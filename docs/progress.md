@@ -45,6 +45,10 @@
 - CI run 52030523288 (2026-12-27, `eb97faf`) is green: all five rings, including the unlocked one (note with the medicine
   seen as the sound started). F and finding 11 are closed. The pictures could not be downloaded here. Next: recheck.
 
+- Polish (2026-12-27): the six small things of recheck 3 are done (README picture, lit lock screen in the limits, button
+  words centred, a drawn stop sign, no middle dots and a legend for days to come, "1 dose"). All core and session tests
+  pass; pictures looked at. Not built by the real Android plugin since: the day's CI push of 27 Dec is used for it.
+
 ## Run
 
     cd session && gradle --no-daemon :core:test :app:test     # no Android SDK needed

@@ -191,3 +191,31 @@ class SpeakerView(context: Context, private val ink: Int) : View(context) {
         canvas.restore()
     }
 }
+
+/** A stop sign drawn here, so that it is the same on every phone, in front of words about what is wrong. */
+fun stopSign(context: Context, words: String): CharSequence {
+    val side = context.dp(22)
+    val sign = object : android.graphics.drawable.Drawable() {
+        override fun draw(canvas: Canvas) {
+            val r = side / 2f
+            val eight = Path()
+            for (i in 0 until 8) {
+                val a = (i + 0.5) * PI / 4
+                val x = r + r * kotlin.math.cos(a).toFloat()
+                val y = r + r * sin(a).toFloat()
+                if (i == 0) eight.moveTo(x, y) else eight.lineTo(x, y)
+            }
+            eight.close()
+            canvas.drawPath(eight, paint(Look.BROKEN))
+            canvas.drawRect(r * 0.45f, r * 0.82f, r * 1.55f, r * 1.18f, paint(Look.PAPER))
+        }
+        override fun setAlpha(alpha: Int) {}
+        override fun setColorFilter(filter: android.graphics.ColorFilter?) {}
+        @Deprecated("needed by Drawable")
+        override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
+    }
+    sign.setBounds(0, 0, side, side)
+    return android.text.SpannableString("   $words").apply {
+        setSpan(android.text.style.ImageSpan(sign, android.text.style.ImageSpan.ALIGN_BASELINE), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    }
+}

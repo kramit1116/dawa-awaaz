@@ -197,7 +197,7 @@ class Words(val hi: Boolean) {
     val hWatch get() = p("कोई घंटी छूटी नहीं", "No ring has been missed")
     fun missedRings(lost: Int, all: Int, last: LocalDate) = p(
         "पिछले 30 दिन में $all में से $lost खुराक पर घंटी नहीं आई। आख़िरी: ${date(last)}। फ़ोन बंद था, या उसने ऐप रोक दिया था",
-        "In the last 30 days no ring came for $lost of $all doses, the last on ${date(last)}. The phone was off, or it stopped this app",
+        "In the last 30 days no ring came for $lost of $all ${if (all == 1) "dose" else "doses"}, the last on ${date(last)}. The phone was off, or it stopped this app",
     )
     val ok get() = p("ठीक है", "Fine")
     val notOk get() = p("ठीक करें", "Needs fixing")
@@ -223,6 +223,7 @@ class Words(val hi: Boolean) {
     val nextMonth get() = p("अगला महीना", "Next month")
     val legendTaken get() = p("ले ली", "Marked taken")
     val legendNoAnswer get() = p("जवाब नहीं", "No answer")
+    val legendAhead get() = p("आने वाले दिन", "Days to come")
     val legendOff get() = p("घंटी नहीं आई: फ़ोन बंद या ऐप रुका था", "No ring: phone off, or app stopped")
     val legendNot get() = p("दवा का दिन नहीं", "Not due")
     val honest get() = p("यह पन्ना बताता है कि फ़ोन पर क्या दबाया गया, यह नहीं कि क्या निगला गया।", "This shows what was pressed on the phone, not what was swallowed.")

@@ -61,11 +61,11 @@ class MonthPainter(private val context: Context, private val month: YearMonth) {
     fun draw(c: Canvas) {
         c.drawColor(Color.WHITE)
         val margin = 28f
-        c.drawText("${w.appName} · ${w.month(month)}", margin, 46f, ink(20f, bold = true))
+        c.drawText("${w.appName}, ${w.month(month)}", margin, 46f, ink(20f, bold = true))
         // Whose page it is and which days, then the one question to ask across the desk.
         val called = store.family().called
         val days = "${w.date(month.atDay(1))} – ${w.date(month.atEndOfMonth())} ${month.year}"
-        c.drawText(if (called.isBlank()) days else "$called · $days", margin, 66f, ink(12f, bold = true))
+        c.drawText(if (called.isBlank()) days else "$called, $days", margin, 66f, ink(12f, bold = true))
         c.drawText(w.askDoctor, margin, 84f, ink(11f))
         val names = 140f
         val times = 48f
@@ -98,7 +98,7 @@ class MonthPainter(private val context: Context, private val month: YearMonth) {
             }
             mine.forEachIndexed { n, r ->
                 if (n > 0) c.drawLine(left - times, y, WIDTH - margin, y, line(Color.LTGRAY, 0.6f))
-                c.drawText("${w.slot(r.slot)} · ${w.fraction(m.quartersPerDose)}", left - 5, y + high / 2 + under.textSize * 0.35f, under)
+                c.drawText("${w.slot(r.slot)}, ${w.fraction(m.quartersPerDose)}", left - 5, y + high / 2 + under.textSize * 0.35f, under)
                 r.marks.forEachIndexed { i, k -> mark(c, k, left + (i + 0.5f) * step, y + high / 2, minOf(step - 2.5f, high * 0.5f)) }
                 y += high
             }
@@ -106,11 +106,17 @@ class MonthPainter(private val context: Context, private val month: YearMonth) {
         c.drawLine(margin, y, WIDTH - margin, y, line(Color.LTGRAY, 0.6f))
         y += 24f
         var x = margin
-        for ((k, label) in listOf(Mark.TAKEN to w.legendTaken, Mark.NO_ANSWER to w.legendNoAnswer, Mark.NOT_DUE to w.legendNot, Mark.PHONE_OFF to w.legendOff)) {
-            mark(c, k, x + 5, y - 4, 10f)
+        val ahead = if (rows.any { Mark.AHEAD in it.marks }) listOf(Mark.AHEAD to w.legendAhead) else emptyList()
+        for ((k, label) in listOf(Mark.TAKEN to w.legendTaken, Mark.NO_ANSWER to w.legendNoAnswer, Mark.NOT_DUE to w.legendNot, Mark.PHONE_OFF to w.legendOff) + ahead) {
             val p = ink(10f)
+            val wide = 15 + p.measureText(label)
+            if (x > margin && x + wide > WIDTH - margin) {
+                x = margin
+                y += 16f
+            }
+            mark(c, k, x + 5, y - 4, 10f)
             c.drawText(label, x + 15, y, p)
-            x += 15 + p.measureText(label) + 20
+            x += wide + 20
         }
         y += 24f
         val honest = ink(9f)

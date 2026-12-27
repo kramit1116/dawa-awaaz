@@ -47,6 +47,7 @@ A watchman compares rings planned with rings that came, and tells both sides. Th
 ## Limits
 
 - Some makers stop apps that are left unused. No app can promise otherwise: do the trial, and look at "last ring" when you visit.
+- If the lock screen is already lit when a dose comes, Android may show a small note and not the whole page. The sound plays all the same. This was seen once on the emulator, after a restart.
 - Do not force stop the app: nothing rings until it is opened again.
 - After a restart the app cannot always tell "the phone was off" from "the phone had stopped the app". It then warns, even if it was only a flat battery.
 - One person per phone. Tablets and capsules only; no syrups or injections.

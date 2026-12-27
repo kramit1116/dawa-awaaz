@@ -101,7 +101,7 @@ abstract class Gated : Activity() {
         }.lay(params(dp(88), dp(66))),
         column(
             text(m.words, 22, bold = true),
-            text(m.slots.sorted().joinToString(", ") { w.slot(it) } + " · " + w.count(m.quartersPerDose), 18),
+            text(m.slots.sorted().joinToString(", ") { w.slot(it) } + ": " + w.count(m.quartersPerDose), 18),
         ).lay(params(0, weight = 1f, left = dp(12))),
     ).apply {
         background = box(android.graphics.Color.WHITE, dp(14).toFloat(), Look.WORDS, dp(2))

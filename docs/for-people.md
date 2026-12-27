@@ -14,7 +14,9 @@ Not tested with real people yet, and not yet run on a real phone.
 8. Ring it while someone is using another app. Is the small note noticed? Does she find the green button?
 9. Open the app without ringing. It says the present time of day aloud by itself: is that a comfort, or a surprise?
 10. At night, is the dim screen that slowly brightens still enough to find the green button?
-11. Switch the phone off overnight across a dose. In the morning, is the warning understandable, or frightening?
+11. Restart the phone, leave it locked with the screen **lit**, and wait for a ring. Android may then show only a small note and not the whole page (seen once on the
+    emulator, run 51701077070; the other checks put the screen to sleep first). Does the person notice the note? Is the sound enough to make them pick the phone up?
+12. Switch the phone off overnight across a dose. In the morning, is the warning understandable, or frightening?
 
 Also ask: did the voice make them smile, or did it make them sad?
 

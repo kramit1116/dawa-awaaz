@@ -607,7 +607,8 @@ class FamilyActivity : Gated() {
         }
         for (check in Health.checks(this)) {
             // A tick or a stop sign, and words: never colour alone.
-            view.addView(text((if (check.ok) "✓  " else "⛔  ") + check.name + ": " + if (check.ok) w.ok else w.notOk, 20, if (check.ok) Look.TAKEN else Look.BROKEN, bold = true).lay(params(top = dp(18))))
+            val words = check.name + ": " + if (check.ok) w.ok else w.notOk
+            view.addView(text(if (check.ok) "✓  $words" else stopSign(this, words), 20, if (check.ok) Look.TAKEN else Look.BROKEN, bold = true).lay(params(top = dp(18))))
             val fix = check.fix
             if (!check.ok && fix != null) view.addView(plain(w.fix) { open(fix) }.lay(params(top = dp(6))))
         }

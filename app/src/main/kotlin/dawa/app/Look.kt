@@ -71,6 +71,14 @@ fun Context.text(value: CharSequence, sp: Int, color: Int = Look.WORDS, bold: Bo
         if (centre) gravity = Gravity.CENTER_HORIZONTAL
     }
 
+/** How far below the middle of its line the letters must be drawn to look centred: Hindi from the top line to its foot, English a capital. */
+fun sink(paint: android.graphics.Paint, label: String): Int {
+    val sample = if (label.any { it in '\u0900'..'\u097F' }) "क" else "H"
+    val ink = android.graphics.Rect().also { paint.getTextBounds(sample, 0, 1, it) }
+    val line = paint.fontMetricsInt
+    return ((line.ascent + line.descent) / 2f - ink.exactCenterY()).toInt()
+}
+
 /** A button is a word, at least 56 dp high. `fill` of 0 gives an outline in the colour of the words. */
 fun Context.button(label: String, sp: Int, fill: Int, color: Int, border: Int = color, height: Int = 56, click: () -> Unit) =
     Button(this).apply {
@@ -84,7 +92,10 @@ fun Context.button(label: String, sp: Int, fill: Int, color: Int, border: Int = 
         background = RippleDrawable(ColorStateList.valueOf(0x44888888), shape, null)
         minimumHeight = dp(height)
         minHeight = dp(height)
-        setPadding(dp(16), dp(8), dp(16), dp(8))
+        // The font leaves more room under the letters than over them: move the words down to the middle.
+        val down = maxOf(0, sink(paint, label))
+        // Centred words move by half of what top and bottom padding differ.
+        setPadding(dp(16), dp(8) + down, dp(16), maxOf(0, dp(8) - down))
         setOnClickListener { click() }
     }
 
