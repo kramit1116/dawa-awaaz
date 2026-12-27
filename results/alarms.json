@@ -11,13 +11,13 @@
       "secondsUntilSoundSeen": 0,
       "secondsLateByTheAppsOwnClock": 0,
       "pageOverLockScreen": true,
-      "secondsUntilPageSeen": 13,
+      "secondsUntilPageSeen": 12,
       "stoppedAfterPress": true
     },
     {
       "scenario": "deep-doze",
       "soundStarted": true,
-      "secondsUntilSoundSeen": 1,
+      "secondsUntilSoundSeen": 4,
       "secondsLateByTheAppsOwnClock": 0,
       "pageOverLockScreen": true,
       "secondsUntilPageSeen": 8,
@@ -27,19 +27,19 @@
     {
       "scenario": "do-not-disturb",
       "soundStarted": true,
-      "secondsUntilSoundSeen": 0,
+      "secondsUntilSoundSeen": 4,
       "secondsLateByTheAppsOwnClock": 0,
       "pageOverLockScreen": true,
-      "secondsUntilPageSeen": 7,
+      "secondsUntilPageSeen": 8,
       "stoppedAfterPress": true
     },
     {
       "scenario": "restart-not-unlocked",
       "soundStarted": true,
-      "secondsUntilSoundSeen": 0,
+      "secondsUntilSoundSeen": 1,
       "secondsLateByTheAppsOwnClock": 0,
       "pageOverLockScreen": true,
-      "secondsUntilPageSeen": 10,
+      "secondsUntilPageSeen": 11,
       "stoppedAfterPress": true,
       "userState": "RUNNING_LOCKED"
     },
@@ -47,7 +47,7 @@
       "scenario": "unlocked-another-app",
       "soundStarted": true,
       "noteCarriesTheMedicine": true,
-      "secondsUntilNoteSeen": 0,
+      "secondsUntilNoteSeen": 1,
       "pageWhenAppOpened": true,
       "stoppedAfterPress": true,
       "plannedWhenOpened": true

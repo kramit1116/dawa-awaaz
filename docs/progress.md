@@ -47,7 +47,9 @@
 
 - Polish (2026-12-27): the six small things of recheck 3 are done (README picture, lit lock screen in the limits, button
   words centred, a drawn stop sign, no middle dots and a legend for days to come, "1 dose"). All core and session tests
-  pass; pictures looked at. Not built by the real Android plugin since: the day's CI push of 27 Dec is used for it.
+  pass; pictures looked at.
+- CI run 52044352108 (2026-12-27, `5116a3c`) built the polish with the real Android plugin: release build, emulator, PDF
+  and lint (0 errors) green. `results/alarms.json` and the README table are from this run. Next: final.
 
 ## Run
 
