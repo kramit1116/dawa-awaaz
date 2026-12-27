@@ -42,6 +42,9 @@
 - Known: PdfDocument does not work under Robolectric, so the PDF is checked only on the emulator. A voice note that is
   not WAV is decoded by the phone and has not been tried on any device.
 
+- CI run 52030523288 (2026-12-27, `eb97faf`) is green: all five rings, including the unlocked one (note with the medicine
+  seen as the sound started). F and finding 11 are closed. The pictures could not be downloaded here. Next: recheck.
+
 ## Run
 
     cd session && gradle --no-daemon :core:test :app:test     # no Android SDK needed

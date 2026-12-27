@@ -3,23 +3,24 @@
   "android": "15",
   "sdk": "35",
   "alarmLinesAfterOpening": "29",
+  "timesOurAppStoppedAnswering": 0,
   "rings": [
     {
       "scenario": "locked",
       "soundStarted": true,
-      "secondsUntilSoundSeen": 1,
+      "secondsUntilSoundSeen": 0,
       "secondsLateByTheAppsOwnClock": 0,
       "pageOverLockScreen": true,
-      "secondsUntilPageSeen": 23,
+      "secondsUntilPageSeen": 13,
       "stoppedAfterPress": true
     },
     {
       "scenario": "deep-doze",
       "soundStarted": true,
-      "secondsUntilSoundSeen": 0,
+      "secondsUntilSoundSeen": 1,
       "secondsLateByTheAppsOwnClock": 0,
       "pageOverLockScreen": true,
-      "secondsUntilPageSeen": 24,
+      "secondsUntilPageSeen": 8,
       "stoppedAfterPress": true,
       "deviceIdleState": "IDLE"
     },
@@ -29,18 +30,27 @@
       "secondsUntilSoundSeen": 0,
       "secondsLateByTheAppsOwnClock": 0,
       "pageOverLockScreen": true,
-      "secondsUntilPageSeen": 22,
+      "secondsUntilPageSeen": 7,
       "stoppedAfterPress": true
     },
     {
       "scenario": "restart-not-unlocked",
       "soundStarted": true,
-      "secondsUntilSoundSeen": 1,
+      "secondsUntilSoundSeen": 0,
       "secondsLateByTheAppsOwnClock": 0,
       "pageOverLockScreen": true,
-      "secondsUntilPageSeen": 21,
+      "secondsUntilPageSeen": 10,
       "stoppedAfterPress": true,
       "userState": "RUNNING_LOCKED"
+    },
+    {
+      "scenario": "unlocked-another-app",
+      "soundStarted": true,
+      "noteCarriesTheMedicine": true,
+      "secondsUntilNoteSeen": 0,
+      "pageWhenAppOpened": true,
+      "stoppedAfterPress": true,
+      "plannedWhenOpened": true
     }
   ]
 }
